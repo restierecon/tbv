@@ -54,7 +54,7 @@ context() {
 
   worktrees=$(git worktree list 2>/dev/null | grep -F '/.worktrees/')
   if [ -n "$worktrees" ]; then
-    echo "--- leftover worktrees (resume or tear down before new work) ---"
+    echo "--- leftover worktrees (resume or tear down before new work; ~/.tbv/scripts/prune-worktrees.sh lists the landed ones it can remove) ---"
     echo "$worktrees"
   fi
 }

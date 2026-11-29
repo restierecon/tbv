@@ -33,7 +33,7 @@ setting() {
   printf '%s\n' "${value%\`}"
 }
 
-known="lint types test build a11y crap mutation markers comments scope contract arch"
+known="lint types test build a11y crap mutation dup markers comments scope contract arch"
 steps=() targets=() focused=0
 while [ $# -gt 0 ]; do
   if [ "$1" = "--" ]; then
@@ -80,6 +80,16 @@ if [ "$focused" -eq 0 ]; then
     *[!0-9]*) echo "gate.sh: gate.mutation.min must be a whole percent 0-100, not '$mutation_min'" >&2; exit 1 ;;
   esac
   [ "$mutation_min" -le 100 ] || { echo "gate.sh: gate.mutation.min must be a whole percent 0-100, not '$mutation_min'" >&2; exit 1; }
+fi
+
+dup_min=0.8
+if [ "$focused" -eq 0 ]; then
+  dup_min=$(setting 'dup\.min')
+  [ -z "$dup_min" ] && dup_min=0.8
+  case "$dup_min" in
+    *[!0-9.]*|*.*.*|.|*.) echo "gate.sh: gate.dup.min must be a similarity from 0 to 1, not '$dup_min'" >&2; exit 1 ;;
+  esac
+  awk -v m="$dup_min" 'BEGIN { exit !(m + 0 > 0 && m + 0 <= 1) }' || { echo "gate.sh: gate.dup.min must be a similarity from 0 to 1, not '$dup_min'" >&2; exit 1; }
 fi
 
 worker_mb=$(setting 'workers\.mb')
@@ -392,6 +402,38 @@ mutation_touched() {
     }' "$1" "$2"
 }
 
+dup_touched() {
+  awk -v min="$1" '
+    function parse(loc,    r) {
+      gsub(/\\/, "/", loc)
+      sub(/^\.\//, "", loc)
+      if (!match(loc, /:[0-9]+-[0-9]+$/)) return 0
+      p = substr(loc, 1, RSTART - 1)
+      r = substr(loc, RSTART + 1)
+      s = substr(r, 1, index(r, "-") - 1) + 0
+      e = substr(r, index(r, "-") + 1) + 0
+      return 1
+    }
+    function hits(path, a, b,    l) {
+      for (l = a; l <= b; l++) if ((path ":" l) in touched) return 1
+      return 0
+    }
+    FILENAME == ARGV[1] { touched[$0] = 1; next }
+    {
+      sub(/\r$/, "")
+      if ($1 == "no-duplicates") { parsed++; next }
+      if (NF < 3 || $2 !~ /^[0-9]+(\.[0-9]+)?$/) next
+      if (!parse($1)) next
+      pa = p; sa = s; ea = e
+      if (!parse($3)) next
+      parsed++
+      if ($2 + 0 < min + 0) next
+      if (!hits(pa, sa, ea) && !hits(p, s, e)) next
+      print "CLONE " pa ":" sa "-" ea " ~ " p ":" s "-" e " (" $2 ")"
+    }
+    END { print "PARSED " parsed + 0 }' "$2" "$3"
+}
+
 with_targets() {
   local quoted
   quoted=$(printf '%q ' "${targets[@]}")
@@ -582,6 +624,46 @@ for step in "${steps[@]}"; do
       echo "mutation PASS (${secs}s) — score ${score}% on $total touched mutants (min ${mutation_min}%)"
     fi
     [ -n "$survivors" ] && echo "$survivors" | head -"$EXCERPT_LINES" | while IFS= read -r line; do echo "  survived: $line"; done
+    continue
+  fi
+  if [ "$step" = "dup" ]; then
+    cmd=$(setting dup)
+    if [ -z "$cmd" ]; then
+      echo "dup SKIP (no gate.dup in vault/project.md)"
+      continue
+    fi
+    if [ "$cmd" = "none" ]; then
+      echo "dup SKIP (gate.dup: none)"
+      continue
+    fi
+    base="${GATE_BASE:-main}"
+    if ! git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
+      echo "dup SKIP (no $base branch to diff against; set GATE_BASE)"
+      continue
+    fi
+    log="$logdir/dup.log"
+    run_step dup "$cmd" "$log"
+    if [ "$status" -ne 0 ]; then
+      failed+=("dup")
+      echo "dup FAIL (exit $status, ${secs}s) — full log: .gate/dup.log$oom"
+      tail -"$EXCERPT_LINES" "$log" | while IFS= read -r line; do echo "  $line"; done
+      continue
+    fi
+    added_lines "$base" > "$logdir/dup.touched"
+    result=$(dup_touched "$dup_min" "$logdir/dup.touched" "$log")
+    if [ "$(echo "$result" | sed -n 's/^PARSED //p')" = "0" ]; then
+      failed+=("dup")
+      echo "dup FAIL (${secs}s) — gate.dup printed no '<path>:<start>-<end> <similarity> <path>:<start>-<end>' lines (or 'no-duplicates'); full log: .gate/dup.log"
+      continue
+    fi
+    clones=$(echo "$result" | sed -n 's/^CLONE //p')
+    if [ -n "$clones" ]; then
+      failed+=("dup")
+      echo "dup FAIL (${secs}s) — the diff touches code duplicated at similarity >= gate.dup.min ($dup_min); extract the shared part so it lives in one place:"
+      echo "$clones" | head -"$EXCERPT_LINES" | while IFS= read -r line; do echo "  $line"; done
+    else
+      echo "dup PASS (${secs}s) — the diff touches no clone at similarity >= $dup_min"
+    fi
     continue
   fi
   if [ "$focused" -eq 1 ]; then

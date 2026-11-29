@@ -1,12 +1,14 @@
 ---
 name: principles
-description: Use when a design or trade-off decision needs a named engineering principle to settle it — e.g. choosing between two designs, deciding whether to keep a compatibility layer, how to sequence a refactor, where validation belongs. Index of 19 principles; read only the one reference file that applies.
+description: Use when a design or trade-off decision needs a named engineering principle to settle it — e.g. choosing between two designs, deciding whether to keep a compatibility layer, how to sequence a refactor, where validation belongs. Index of 20 principles; read only the one reference file that applies.
 ---
 
 # Engineering principles
 
 Imported from [pstack `skills/principle-*`](https://github.com/backnotprop/pstack/tree/main/skills)
 (MIT, Copyright (c) 2026 Lauren Tan — see LICENSE in this directory).
+separate-before-serializing-shared-state is this repo's own, after the principle of
+that name in [ub-mode](https://github.com/unclebob/ub-mode).
 
 Pick the line that matches the decision in front of you, read that one file, apply it.
 prove-it-works, test-behavior-not-implementation and subtract-before-you-add are
@@ -28,6 +30,7 @@ already baked into the builder/reviewer checklists.
 - [outcome-oriented-execution](references/outcome-oriented-execution.md) — planned migrations converge on the end state, no throwaway compat code
 - [prove-it-works](references/prove-it-works.md) — verify against the real artifact, not a proxy or self-report
 - [redesign-from-first-principles](references/redesign-from-first-principles.md) — new requirement: redesign as if it were there from day one
+- [separate-before-serializing-shared-state](references/separate-before-serializing-shared-state.md) — two actors write the same state: split it per actor first; only truly shared state gets one enforced writer
 - [subtract-before-you-add](references/subtract-before-you-add.md) — remove dead code and redundancy first, then build
 - [test-behavior-not-implementation](references/test-behavior-not-implementation.md) — assert observed results against literal values
 - [type-system-discipline](references/type-system-discipline.md) — illegal states unrepresentable, parse at boundaries, exhaust variants

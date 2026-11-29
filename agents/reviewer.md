@@ -52,7 +52,9 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
 - [ ] No comments, docstrings or doc comments (gate's `comments` step catches most; you
       catch what it can't parse); no dead/commented-out code. A constraint the code
       can't show has a test named for it — none = REJECT
-- [ ] No copy-paste duplication from prior slices
+- [ ] No copy-paste duplication from prior slices: the gate's `dup` step owns the
+      CRITICAL when `gate.dup` is set; below `gate.dup.min`, a near-copy whose two
+      sides would change together is a NIT naming the shared function to extract
 - [ ] No mock-theater; mocks only at system boundaries
 - [ ] Tests target behavior: each would fail if imports returned undefined; literal expected
       values (principles/test-behavior-not-implementation)
@@ -68,7 +70,7 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
       if your sandbox can't run it, judge from the code and say so
 - [ ] Risk stays low on touched code: the gate's `crap` step owns the CRITICAL. When
       `.gate/crap.log` exists, any function the diff touches that scores over half of
-      `gate.crap.max` (default 30) is a NIT naming which branch to test or where to split
+      `gate.crap.max` (default 30; 10 in a strict project) is a NIT naming which branch to test or where to split
 - [ ] Tests kill the mutants that matter: the gate's `mutation` step owns the score. A
       survivor it lists on a line that implements an acceptance criterion is CRITICAL
       unless a test named for why shows it is equivalent; other survivors are NITs

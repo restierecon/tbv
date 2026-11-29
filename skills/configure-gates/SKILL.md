@@ -42,7 +42,7 @@ checkout. It reads only the repo's manifests and config, plus `PATH` for machine
    `chore(gate): configure gate commands`.
 3. Run `~/.tbv/scripts/gate.sh` once on main, in a background subagent if
    `gate.mutation` was written (a mutation run tests every mutant). Each written step
-   must PASS. `crap` and `mutation` pass on main with "the diff touches no ..." —
+   must PASS. `crap`, `mutation` and `dup` pass on main with "the diff touches no ..." —
    that still proves the command runs and prints the format the gate parses.
 4. A written step that fails gets its line deleted, so main stays green. What happens
    next depends on why it failed:
@@ -71,4 +71,4 @@ checkout. It reads only the repo's manifests and config, plus `PATH` for machine
 - Keep a line that hasn't passed on main, or change a line a human set.
 - Install a dependency, or edit the project's config or tests yourself. That is a slice.
 - Weaken a command to make it pass: `|| true`, `--exit-zero`, narrowed paths,
-  a raised `gate.crap.max` or a lowered `gate.mutation.min`.
+  a raised `gate.crap.max`, a lowered `gate.mutation.min` or a raised `gate.dup.min`.

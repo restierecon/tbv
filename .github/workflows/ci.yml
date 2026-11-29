@@ -27,6 +27,8 @@ jobs:
         run: PYTHON=python tests/codebase-graph.sh
       - name: mutation adapter tests
         run: PYTHON=python tests/mutation-report.sh
+      - name: duplication adapter tests
+        run: PYTHON=python tests/dup-report.sh
       - name: gate detector tests
         run: PYTHON=python tests/detect-gates.sh
       - name: context firewall tests
@@ -72,6 +74,21 @@ jobs:
           python -m pip install -q mutmut pytest
           PYTHON=python tests/mutation-stacks.sh
 
+  dup-stacks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Python sample with jscpd through the real gate
+        run: |
+          npm install -g jscpd@4
+          PYTHON=python JSCPD=jscpd tests/dup-stacks.sh
+
   cross-platform:
     strategy:
       fail-fast: false
@@ -95,6 +112,9 @@ jobs:
           PYTHON=python tests/crap-score.sh
       - name: mutation adapter tests
         run: PYTHON=python tests/mutation-report.sh
+      - name: duplication adapter tests
+        if: ${{ !cancelled() }}
+        run: PYTHON=python tests/dup-report.sh
       - name: gate detector tests
         if: ${{ !cancelled() }}
         run: PYTHON=python tests/detect-gates.sh

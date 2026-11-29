@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pmd-cpd xmlns="https://pmd-code.org/schema/cpd-report" pmdVersion="7.0.0" timestamp="2026-01-01T00:00:00">
+<file path="@ROOT@/src/A.java" totalNumberOfTokens="200"/>
+<duplication lines="9" tokens="70">
+<file column="5" endcolumn="6" line="3" endline="11" path="@ROOT@/src/A.java"/>
+<file column="5" endcolumn="6" line="30" endline="38" path="@ROOT@/src/B.java"/>
+<codefragment><![CDATA[x]]></codefragment>
+</duplication>
+</pmd-cpd>

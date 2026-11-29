@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pmd-cpd>
+<duplication lines="12" tokens="80">
+<file line="5" path="@ROOT@/src/main/java/shop/A.java"/>
+<file line="40" path="@ROOT@/src/main/java/shop/B.java"/>
+<file line="7" path="@ROOT@/src/main/java/shop/C.java"/>
+<codefragment><![CDATA[int total = 0;]]></codefragment>
+</duplication>
+</pmd-cpd>

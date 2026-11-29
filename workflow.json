@@ -49,7 +49,7 @@
       "id": "gate",
       "label": "Gate",
       "description": "The Director runs gate.sh once at the builder's SHA: lint, types, tests, build, CRAP, mutation, markers, comments, scope, contract, arch.",
-      "uses": ["script:gate.sh", "script:contract.sh", "script:record-gate.sh", "script:crap-score.py", "script:mutation-report.py", "script:find-comments.sh", "script:codebase-graph.py", "skill:test-speed", "skill:crap-hotspots", "skill:mutation-survivors"],
+      "uses": ["script:gate.sh", "script:contract.sh", "script:record-gate.sh", "script:crap-score.py", "script:mutation-report.py", "script:dup-report.py", "script:find-comments.sh", "script:codebase-graph.py", "skill:test-speed", "skill:crap-hotspots", "skill:mutation-survivors"],
       "next": ["review", {"to": "build", "label": "FAIL → builder"}]
     },
     {
@@ -71,7 +71,7 @@
       "id": "merge",
       "label": "Merge",
       "description": "land-slice.sh: risk check at the current patch-id (with any human approvals), conflict check, squash-merge, tag, log the merge, delete the branch.",
-      "uses": ["script:land-slice.sh", "script:risk-gate.sh", "script:log-event.sh", "skill:git-workflow-and-versioning"],
+      "uses": ["script:land-slice.sh", "script:risk-gate.sh", "script:log-event.sh", "script:prune-worktrees.sh", "skill:git-workflow-and-versioning"],
       "next": ["harvest"]
     },
     {

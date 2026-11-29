@@ -1139,6 +1139,134 @@ else
 fi
 rm -rf "$repo"
 
+echo "== gate.sh — dup step =="
+repo=$(make_gate_repo '')
+mkdir -p "$repo/src"
+printf 'def a():\n    return 1\n\n\ndef b():\n    return 2\n' > "$repo/app.py"
+printf 'def m():\n    return 4\n' > "$repo/src/mod.py"
+git -C "$repo" add -A && git -C "$repo" commit -q -m "base code"
+git -C "$repo" checkout -q -b slice/S001
+printf 'def a():\n    return 10\n\n\ndef b():\n    return 2\n' > "$repo/app.py"
+printf 'def m():\n    return 40\n' > "$repo/src/mod.py"
+git -C "$repo" commit -q -am "feat: touch a and m"
+dup_gate() {
+  printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.dup: cat vault/dup.txt\n%s\n' "$2" > "$repo/vault/project.md"
+  printf '%b' "$1" > "$repo/vault/dup.txt"
+  status=0
+  out=$(cd "$repo" && "$GATE" dup 2>&1) || status=$?
+}
+dup_gate 'app.py:1-2 1.00 lib.py:10-11\n'
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^dup FAIL.*similarity >= gate.dup.min (0.8)" \
+   && echo "$out" | grep -q "^  app.py:1-2 ~ lib.py:10-11 (1.00)" && echo "$out" | grep -q "^GATE: FAIL (dup)"; then
+  ok "dup fails a clone whose first side the diff touches, naming both sides"
+else
+  bad "dup fails a clone whose first side the diff touches, naming both sides" "exit $status: $out"
+fi
+dup_gate 'lib.py:10-11 0.90 src/mod.py:1-2\n'
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^  lib.py:10-11 ~ src/mod.py:1-2 (0.90)"; then
+  ok "dup fails a clone whose second side the diff touches, so a new copy of old code is caught"
+else
+  bad "dup fails a clone whose second side the diff touches, so a new copy of old code is caught" "exit $status: $out"
+fi
+dup_gate 'app.py:4-6 1.00 lib.py:1-3\nlib.py:1-3 1.00 old.py:1-3\n'
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "^dup PASS.*touches no clone"; then
+  ok "dup ignores clones on lines the diff does not touch"
+else
+  bad "dup ignores clones on lines the diff does not touch" "exit $status: $out"
+fi
+dup_gate 'app.py:1-2 0.70 lib.py:10-11\n'
+if [ "$status" -eq 0 ]; then ok "dup passes a touched clone under gate.dup.min"; else bad "dup passes a touched clone under gate.dup.min" "exit $status: $out"; fi
+dup_gate 'app.py:1-2 0.90 lib.py:10-11\n' '- gate.dup.min: 0.95'
+if [ "$status" -eq 0 ]; then ok "dup honors gate.dup.min"; else bad "dup honors gate.dup.min" "exit $status: $out"; fi
+dup_gate 'app.py:1-2 0.80 lib.py:10-11\n'
+if [ "$status" -eq 1 ]; then ok "dup fails a similarity equal to the min"; else bad "dup fails a similarity equal to the min" "exit $status: $out"; fi
+dup_gate 'src\\mod.py:1-2 1.00 .\\lib.py:3-4\r\n'
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^  src/mod.py:1-2 ~ lib.py:3-4"; then
+  ok "dup reads CRLF output with backslash paths, as Windows tools print them"
+else
+  bad "dup reads CRLF output with backslash paths, as Windows tools print them" "exit $status: $out"
+fi
+for bad_min in lots 1.5 0 -1 .; do
+  rm -f "$repo/.gate/dup.log"
+  dup_gate 'no-duplicates\n' "- gate.dup.min: $bad_min"
+  if [ "$status" -eq 1 ] && echo "$out" | grep -q "gate.dup.min must be a similarity from 0 to 1" && [ ! -f "$repo/.gate/dup.log" ]; then
+    ok "gate.dup.min '$bad_min' fails before the command runs"
+  else
+    bad "gate.dup.min '$bad_min' fails before the command runs" "exit $status: $out"
+  fi
+done
+dup_gate 'all good\n'
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^dup FAIL.*printed no"; then
+  ok "dup fails output it can't parse instead of passing on nothing"
+else
+  bad "dup fails output it can't parse instead of passing on nothing" "exit $status: $out"
+fi
+dup_gate 'no-duplicates\n'
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "^dup PASS"; then
+  ok "dup passes a report that says it found no clones"
+else
+  bad "dup passes a report that says it found no clones" "exit $status: $out"
+fi
+printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.dup: exit 4\n' > "$repo/vault/project.md"
+status=0; out=$(cd "$repo" && "$GATE" dup 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^dup FAIL (exit 4"; then ok "dup fails when its command fails"; else bad "dup fails when its command fails" "exit $status: $out"; fi
+printf '# Project\n## Gate\n- gate.test: echo ok\n' > "$repo/vault/project.md"
+out=$(cd "$repo" && "$GATE" dup 2>&1)
+if echo "$out" | grep -q "^dup SKIP (no gate.dup"; then ok "dup skips without a gate.dup line"; else bad "dup skips without a gate.dup line" "$out"; fi
+dup_gate 'no-duplicates\n'
+out=$(cd "$repo" && GATE_BASE=trunk "$GATE" dup 2>&1)
+if echo "$out" | grep -q "^dup SKIP (no trunk branch"; then ok "dup skips when the base branch is missing"; else bad "dup skips when the base branch is missing" "$out"; fi
+rm -rf "$repo"
+
+echo "== prune-worktrees.sh =="
+PRUNE="$ROOT/scripts/prune-worktrees.sh"
+repo=$(make_repo)
+mkdir -p "$repo/.worktrees"
+for id in S001 S002 S003 S004; do git -C "$repo" worktree add -q -b "slice/$id" "$repo/.worktrees/$id"; done
+git -C "$repo" worktree add -q -b feature/x "$repo/.worktrees/x"
+git -C "$repo" branch slice/S005
+git -C "$repo" branch slice/S006
+for id in S001 S002 S005 S004; do git -C "$repo" tag "$id-done"; done
+echo wip > "$repo/.worktrees/S002/wip.txt"
+rm -rf "$repo/.worktrees/S004"
+out=$(cd "$repo" && "$PRUNE" 2>&1)
+if echo "$out" | grep -q "^REMOVE .*/S001 (slice/S001): S001 landed, worktree clean" \
+   && echo "$out" | grep -q "^KEEP .*/S002 (slice/S002): S002 landed, but the worktree has uncommitted changes" \
+   && echo "$out" | grep -q "^    ?? wip.txt" \
+   && echo "$out" | grep -q "^KEEP .*/S003 (slice/S003): S003 has not landed" \
+   && echo "$out" | grep -q "^KEEP .*/x (feature/x): not a slice worktree" \
+   && echo "$out" | grep -q "^REMOVE branch slice/S005: S005 landed" \
+   && ! echo "$out" | grep -q "slice/S006" \
+   && echo "$out" | grep -q "^WOULD PRUNE" \
+   && echo "$out" | grep -q "^NEXT: re-run with --apply" \
+   && [ -d "$repo/.worktrees/S001" ] && git -C "$repo" rev-parse -q --verify slice/S005 >/dev/null; then
+  ok "prune-worktrees: a dry run by default names what it would remove and why it keeps the rest, changing nothing"
+else
+  bad "prune-worktrees: a dry run by default names what it would remove and why it keeps the rest, changing nothing" "$out"
+fi
+out=$(cd "$repo" && "$PRUNE" --apply 2>&1)
+if echo "$out" | grep -q "^REMOVED .*/S001 (slice/S001)" && [ ! -d "$repo/.worktrees/S001" ] \
+   && ! git -C "$repo" rev-parse -q --verify slice/S001 >/dev/null \
+   && ! git -C "$repo" rev-parse -q --verify slice/S005 >/dev/null \
+   && [ -f "$repo/.worktrees/S002/wip.txt" ] && [ -d "$repo/.worktrees/S003" ] && [ -d "$repo/.worktrees/x" ] \
+   && git -C "$repo" rev-parse -q --verify slice/S006 >/dev/null \
+   && ! git -C "$repo" worktree list | grep -q "/S004" \
+   && echo "$out" | grep -q "^WORKTREES: removed 1, kept 3; landed branches removed: 2"; then
+  ok "prune-worktrees --apply removes only clean landed worktrees and landed branches, keeping uncommitted work and unlanded slices"
+else
+  bad "prune-worktrees --apply removes only clean landed worktrees and landed branches, keeping uncommitted work and unlanded slices" "$out / $(git -C "$repo" branch --list 'slice/*' | tr '\n' ' ')"
+fi
+git -C "$repo" tag S003-done
+out=$(cd "$repo/.worktrees/S003" && "$PRUNE" --apply 2>&1)
+if echo "$out" | grep -q "^KEEP .*/S003 (slice/S003): this shell is inside it" && [ -d "$repo/.worktrees/S003" ]; then
+  ok "prune-worktrees never removes the worktree it is run from"
+else
+  bad "prune-worktrees never removes the worktree it is run from" "$out"
+fi
+status=0; out=$(cd "$repo" && "$PRUNE" --force 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^usage:"; then ok "prune-worktrees refuses unknown flags"; else bad "prune-worktrees refuses unknown flags" "exit $status: $out"; fi
+rm -rf "$repo"
+
 echo "== jq-text.sh — native Windows jq writes CRLF; the scripts must not see the CR =="
 crlf_bin=$(mktemp -d)
 real_jq=$(command -v jq)

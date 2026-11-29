@@ -1,0 +1,7 @@
+{"statistics": {"total": {"clones": 2}}, "duplicates": [
+ {"format": "python", "lines": 16, "tokens": 161, "fragment": "def f(items):",
+  "firstFile": {"name": "src/a.py", "start": 1, "end": 16, "startLoc": {"line": 1, "column": 8}, "endLoc": {"line": 16, "column": 17}},
+  "secondFile": {"name": "src/b.py", "start": 3, "end": 18, "startLoc": {"line": 3, "column": 8}, "endLoc": {"line": 18, "column": 17}}},
+ {"format": "javascript", "lines": 6, "tokens": 60,
+  "firstFile": {"name": "@ROOT@/web/x.js", "start": 10, "end": 15},
+  "secondFile": {"name": "@WINROOT@\\web\\y.js", "start": 20, "end": 25}}]}

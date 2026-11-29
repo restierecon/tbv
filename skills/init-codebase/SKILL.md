@@ -38,6 +38,10 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
    - Every ASK line from `python3 ~/.tbv/scripts/detect-gates.py` (read-only; run
      it before asking — `python` on Windows), and a full-suite budget in seconds if
      not the default 300. Don't ask for gate commands it already proposes.
+   - When `gate.crap` or `gate.crap.max` comes back READY: the CRAP ceiling. Offer 10
+     (strict: every touched function simple or tested; right for a new codebase) or 30
+     (the default: allows a big switch or parser; right for an existing codebase where
+     10 would fail most touched functions). Write `gate.crap.max` as answered.
    Then write it with these sections: Purpose · Stack · Gate — the configure-gates
    skill writes and proves the gate lines in step 11, and this is the contract they
    follow (the human's ASK answers go in as they said): one line per step, read
@@ -61,11 +65,14 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
    `- gate.crap: <cmd>` printing `<path>:<start>-<end> <score> <name>` per function,
    usually `~/.tbv/scripts/crap-score.py <coverage report> <src dir>` reading the
    report `gate.test` writes (README → CRAP → Per-stack setup has Python, React and Java
-   lines; gitignore the report) · `- gate.crap.max: 30` ·
+   lines; gitignore the report) · `- gate.crap.max: <10 or 30, as answered>` ·
    `- gate.mutation: <cmd>` printing `<path>:<line> <killed|survived|timeout|no-coverage>
    <description>` per mutant (or `no-mutants`), usually the stack's mutation tool piped
    through `~/.tbv/scripts/mutation-report.py` (README → Mutation → Per-stack setup;
-   clear the tool's cache first and gitignore its output) · `- gate.mutation.min: 80`; the
+   clear the tool's cache first and gitignore its output) · `- gate.mutation.min: 80` ·
+   `- gate.dup: <cmd>` printing `<path>:<start>-<end> <similarity> <path>:<start>-<end>`
+   per clone pair (or `no-duplicates`), usually jscpd through
+   `~/.tbv/scripts/dup-report.py` (README → Duplication) · `- gate.dup.min: 0.8`; the
    built-in `markers` and `comments` steps need no line, but add
    `- gate.comments.skip: <path prefixes>` for generated code (migrations) and
    `- gate.comments.directives: <regex>` for a tool directive the gate doesn't know ·
@@ -114,7 +121,10 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
     With `gate.crap` set: run the crap-hotspots skill
     (~/.tbv/skills/crap-hotspots/SKILL.md) once for a baseline card in
     vault/flags/pending-review.md, then commit it. Same with `gate.mutation` set: the
-    mutation-survivors skill (~/.tbv/skills/mutation-survivors/SKILL.md).
+    mutation-survivors skill (~/.tbv/skills/mutation-survivors/SKILL.md). With
+    `gate.dup` set: run its command once on main and put the clone pairs it lists in
+    the same card, as cleanup slices for /grill; the gate only judges clones a diff
+    touches, so the ones already there stay until a slice extracts them.
 13. Optional, offer once: "Run /create-verification-skill to generate
     .claude/skills/verify-<project>/ so the reviewer can drive the real app?" Run it only
     on a yes (needs a runnable app — skip for an empty repo); never re-ask in later sessions.

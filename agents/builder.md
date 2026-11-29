@@ -111,11 +111,13 @@ reviewer reads the diff cold, and grading your own work is where leniency creeps
    its `scope` step on any changed file outside `risk.scope.files` (→ SCOPE-EXPANSION,
    not a fix), its `contract` step on any change to a locked test (→ CONTRACT-DISPUTE)
    or a diff over `contract.budget` (→ SCOPE-EXPANSION), its `crap` step on any function you touch scoring over `gate.crap.max`, its
-   `mutation` step on mutants your added lines survive under `gate.mutation.min`. Fix a
+   `mutation` step on mutants your added lines survive under `gate.mutation.min`, its
+   `dup` step on any clone your diff touches at `gate.dup.min` or above. Fix a
    `crap` FAIL by testing the function's untested branches or splitting it; fix a
    `mutation` FAIL by asserting what each listed survivor changes (mutation-survivors
-   skill) — never by excluding paths, lowering what the command measures, or moving
-   the threshold.
+   skill); fix a `dup` FAIL by extracting the shared code into the module that owns it,
+   both copies calling it — never by excluding paths, lowering what the command
+   measures, or moving the threshold.
 2. Every criterion names the test that proves it. No such test = NOT MET, whatever
    the code does. Run the real path and read the actual output — "it compiles" proves
    nothing (principles/prove-it-works).

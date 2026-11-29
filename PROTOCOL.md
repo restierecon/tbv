@@ -236,7 +236,9 @@ files; git and task-tree.json are the resume state.
 - Resume from the SessionStart hook's output (live slices, git status, leftover
   worktrees) plus `git log`, task-tree.json and your tool's built-in memory — no vault
   memory files. If it reports a retired memory layer, run the init-codebase migration
-  step first. Leftover `.worktrees/<ID>` get resumed or torn down before new work.
+  step first. Leftover `.worktrees/<ID>` get resumed or torn down before new work:
+  `~/.tbv/scripts/prune-worktrees.sh` lists the landed, clean ones and `--apply` removes
+  them; one with uncommitted changes, or an unlanded slice, waits for the human.
 - A `tbv install` block in the SessionStart output (outdated, update available,
   modified, too old for this project) → tell the human its lines once, before other
   work. Never run the update or the installer yourself: they replace the guardrails.

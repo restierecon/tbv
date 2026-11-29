@@ -7,11 +7,12 @@ import shutil
 import subprocess
 import sys
 
-STEPS = ["lint", "types", "test", "test.focus", "test.budget", "build", "a11y", "crap", "crap.max", "mutation", "mutation.min"]
-DEFAULTS = {"test.budget": "300", "crap.max": "30", "mutation.min": "80"}
+STEPS = ["lint", "types", "test", "test.focus", "test.budget", "build", "a11y", "crap", "crap.max", "mutation", "mutation.min", "dup", "dup.min"]
+DEFAULTS = {"test.budget": "300", "crap.max": "30", "mutation.min": "80", "dup.min": "0.8"}
 PYTHON = "python" if not shutil.which("python3") and shutil.which("python") else "python3"
 SCORER = PYTHON + " ~/.tbv/scripts/crap-score.py"
 ADAPTER = PYTHON + " ~/.tbv/scripts/mutation-report.py"
+DUP_ADAPTER = PYTHON + " ~/.tbv/scripts/dup-report.py"
 GATE_LINE = re.compile(r"^[-*][ \t]*gate\.([a-z0-9.]+):[ \t]*(.*)$")
 
 
@@ -56,6 +57,8 @@ class Plan:
         self.ignore = []
         self.coverage_marker = None
         self.test_with_coverage = None
+        self.src = "."
+        self.jscpd = None
 
     def ready(self, step, cmd, ignore=()):
         self.steps[step] = {"status": "READY", "cmd": cmd, "why": "", "ignore": list(ignore)}
@@ -90,6 +93,7 @@ def python_plan(repo):
     plan = Plan("python", manifests + ([lock] if lock else []))
     src = "src" if repo.isdir("src") else next(
         (d for d in sorted(os.listdir(repo.root)) if repo.exists(d, "__init__.py") and d not in ("tests", "test", "docs")), ".")
+    plan.src = src
     if uses(text, "ruff") or repo.first("ruff.toml", ".ruff.toml"):
         plan.ready("lint", py + " -m ruff check -q .")
     elif uses(text, "flake8") or repo.exists(".flake8"):
@@ -166,6 +170,8 @@ def node_plan(repo):
               "bun.lockb": ("bun run", "bunx"), "bun.lock": ("bun run", "bunx")}.get(lock, ("npm run -s", "npx"))
     plan = Plan("node", ["package.json"] + ([lock] if lock else []))
     src = "src" if repo.isdir("src") else "."
+    plan.src = src
+    plan.jscpd = x if "jscpd" in deps else None
     if "lint" in scripts and "--fix" not in scripts["lint"]:
         plan.ready("lint", run + " lint")
     elif "eslint" in deps:
@@ -251,6 +257,7 @@ def maven_plan(repo):
     pom = repo.read("pom.xml")
     mvn = ("./mvnw" if repo.exists("mvnw") else "mvn") + " -q -B"
     plan = Plan("java-maven", ["pom.xml"])
+    plan.src = "src/main/java"
     if "maven-checkstyle-plugin" in pom:
         plan.ready("lint", mvn + " checkstyle:check")
     elif "spotless-maven-plugin" in pom:
@@ -285,6 +292,7 @@ def gradle_plan(repo):
     text = repo.read(build)
     gradle = ("./gradlew" if repo.exists("gradlew") else "gradle") + " -q --max-workers={workers}"
     plan = Plan("java-gradle", [build])
+    plan.src = "src/main/java"
     if "checkstyle" in text:
         plan.ready("lint", gradle + " checkstyleMain")
     elif "spotless" in text:
@@ -345,6 +353,7 @@ def rust_plan(repo):
     if not repo.exists("Cargo.toml"):
         return None
     plan = Plan("rust", ["Cargo.toml"])
+    plan.src = "src"
     plan.ready("lint", "cargo clippy -q --all-targets -- -D warnings", ["target/"])
     plan.na("types", "rustc type-checks during gate.test")
     plan.ready("test", "cargo test -q", ["target/"])
@@ -358,6 +367,23 @@ def rust_plan(repo):
               ["mutants.out*/"])
     plan.na("a11y", "no UI framework in Cargo.toml")
     return plan
+
+
+def dup_step(repo, plans):
+    dirs = []
+    for p in plans:
+        if p.src not in dirs and repo.isdir(p.src):
+            dirs.append(p.src)
+    if "." in dirs or not dirs:
+        dirs = ["."]
+    runner = next((p.jscpd + " jscpd" for p in plans if p.jscpd), None)
+    if runner is None and shutil.which("jscpd"):
+        runner = "jscpd"
+    cmd = "rm -rf .gate/jscpd && %s --silent --gitignore --reporters json --output .gate/jscpd %s >/dev/null && %s .gate/jscpd/jscpd-report.json" % (
+        runner or "jscpd", " ".join(dirs), DUP_ADAPTER)
+    if runner:
+        return {"status": "READY", "cmd": cmd, "why": "", "ignore": []}
+    return {"status": "TOOL", "cmd": cmd, "why": "install jscpd (any language, needs Node): npm install -g jscpd@4", "ignore": []}
 
 
 def existing_lines(project_text):
@@ -410,6 +436,7 @@ def propose(repo, project_text):
     if not plans:
         for step in ("lint", "types", "test", "build", "a11y", "crap", "mutation"):
             steps[step] = {"status": "ASK", "cmd": "", "why": "no manifest this script knows (pyproject.toml, package.json, pom.xml, build.gradle, go.mod, Cargo.toml)", "ignore": []}
+    steps["dup"] = dup_step(repo, plans)
     for step, default in DEFAULTS.items():
         parent = step.split(".")[0]
         if steps.get(parent, {}).get("status") == "READY" or (parent in have and have[parent] != "none"):

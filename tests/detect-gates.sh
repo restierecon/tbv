@@ -305,6 +305,46 @@ else
 fi
 rm -rf "$d"
 
+echo "== detect-gates.py — duplication =="
+nobin=$(mktemp -d)
+ln -s "$py_abs" "$nobin/$(basename "$py_abs")"
+for t in git sh; do command -v "$t" >/dev/null 2>&1 && ln -s "$(command -v "$t")" "$nobin/$t"; done
+d=$(repo pyproject.toml '[project]
+name = "shop"' src/shop/__init__.py '')
+out=$(detect_on_path "$nobin" "$d")
+has "jscpd missing: gate.dup is a tool to install, scanned over the stack's source dir" "$out" \
+  "TOOL   gate.dup — install jscpd (any language, needs Node): npm install -g jscpd@4 ⇒ - gate.dup: rm -rf .gate/jscpd && jscpd --silent --gitignore --reporters json --output .gate/jscpd src >/dev/null && $PYN ~/.tbv/scripts/dup-report.py .gate/jscpd/jscpd-report.json"
+if printf '%s\n' "$out" | grep -q "gate.dup.min"; then bad "no gate.dup.min until gate.dup is ready" "$out"; else ok "no gate.dup.min until gate.dup is ready"; fi
+fake_tool "$nobin" jscpd
+out=$(detect_on_path "$nobin" "$d")
+has "jscpd on PATH: gate.dup and its 0.8 default are ready" "$out" \
+  "READY  - gate.dup: rm -rf .gate/jscpd && jscpd --silent --gitignore --reporters json --output .gate/jscpd src >/dev/null && $PYN ~/.tbv/scripts/dup-report.py .gate/jscpd/jscpd-report.json" \
+  "READY  - gate.dup.min: 0.8"
+rm -rf "$d" "$nobin"
+
+d=$(repo package.json '{"devDependencies": {"jscpd": "^4"}}' pnpm-lock.yaml '' src/index.js '')
+out=$(detect "$d")
+has "jscpd in package.json: run through the package manager" "$out" \
+  "READY  - gate.dup: rm -rf .gate/jscpd && pnpm exec jscpd --silent --gitignore --reporters json --output .gate/jscpd src >/dev/null && $PYN ~/.tbv/scripts/dup-report.py .gate/jscpd/jscpd-report.json"
+rm -rf "$d"
+
+d=$(repo pyproject.toml '[project]
+name = "shop"' src/shop/__init__.py '' package.json '{"devDependencies": {"jscpd": "^4"}}' web/app.js '' vault/project.md '# P
+## Gate
+- gate.dup: none')
+out=$(detect "$d")
+has "a declined gate.dup is kept" "$out" "SET    gate.dup (kept as is)"
+rm -rf "$d"
+
+d=$(repo go.mod 'module x' Cargo.toml '[package]' src/lib.rs '')
+out=$(detect "$d")
+if printf '%s\n' "$out" | grep -qE "gate\.dup.* --output \.gate/jscpd \. >/dev/null"; then
+  ok "a stack rooted at . scans the whole repo once, not . plus its subdirs"
+else
+  bad "a stack rooted at . scans the whole repo once, not . plus its subdirs" "$out"
+fi
+rm -rf "$d"
+
 echo ""
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
