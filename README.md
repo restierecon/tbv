@@ -163,8 +163,12 @@ Enforcement is mechanical, not prose:
   session, and the Claude Code process must not be running with `-p`/`--print` or SDK
   stream flags. A diff over 800 lines (`TBV_CHAT_DIFF_LINES`) goes to the terminal
   instead. Anything else you type passes through untouched. Copilot and Cursor keep
-  the terminal command. Copilot's hooks can't stop a prompt: the Copilot harness drops a
-  config-file `userPromptSubmitted` hook's output. Cursor's `beforeSubmitPrompt` can, but
+  the terminal command. VS Code's docs say a prompt hook can stop a prompt before the
+  model sees it (Local: `{"continue": false, "stopReason": …}` on `UserPromptSubmit`;
+  Copilot harness: "a blocked prompt shows the hook's reason"), but GitHub's hooks
+  reference documents no blocking output for the Copilot harness and says it drops a
+  config-file `userPromptSubmitted` hook's output, so chat approval there needs a live
+  test before tbv relies on it. Cursor's `beforeSubmitPrompt` can stop a prompt, but
   Cursor also runs `~/.claude/settings.json` hooks by default (Third-Party Imports), so
   approve-chat.sh runs there too: it sees no Claude Code session, refuses, and stops the
   message with Cursor's `{"continue": false, "user_message": …}` so the refusal reaches you
