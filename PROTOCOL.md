@@ -31,7 +31,8 @@ heavy reads go to agents; you consume structured verdicts (≤ 20 lines) only.
 | retro | Mines log.jsonl for failures that recur across slices; proposes the fix to the setup | With every architecture review; at once when log-event.sh prints RETRO DUE (learning-loop skill) |
 
 Model routing: builder runs on the `economy` tier (pass `model` on the spawn: `sonnet`
-in Claude Code; a tool with no per-spawn model keeps the session model) for slices
+in Claude Code, or the `model.economy` value in ~/.tbv/config when one is set; a tool
+with no per-spawn model keeps the session model) for slices
 with ≤ 4 criteria, no auditor trigger, no one-way door and risk class low or moderate;
 everything else — including any retry after a REJECTED — inherits the session model
 (guard.sh refuses an economy model for elevated and above). Reviewer is economy (fixed

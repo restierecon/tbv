@@ -11,7 +11,7 @@ jobs:
       - name: shellcheck
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q shellcheck jq
-          shellcheck scripts/*.sh scripts/tbv tests/*.sh install.sh
+          shellcheck scripts/*.sh scripts/tbv tests/*.sh install.sh adapters/*.sh
       - name: no comments in this repo's code
         run: scripts/find-comments.sh $(git ls-files '*.sh' '*.py' '*.yml' '*.yaml' install.sh | grep -v '^tests/fixtures/')
       - name: hook script tests

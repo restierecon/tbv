@@ -19,7 +19,7 @@ short() { printf '%s' "$1" | cut -c1-7; }
 
 installed_files() {
   local src="$1"
-  (cd "$src" && find PROTOCOL.md agents scripts skills context-firewall -type f ! -path '*/__pycache__/*' 2>/dev/null) \
+  (cd "$src" && find PROTOCOL.md adapters agents scripts skills context-firewall -type f ! -path '*/__pycache__/*' 2>/dev/null) \
     | LC_ALL=C sort | while IFS= read -r f; do [ -f "$dest/$f" ] && printf '%s\n' "$f"; done
 }
 

@@ -398,6 +398,13 @@ $(printf '%s\n' "$out" | tail -16)"
   model=$(field '.tool_input.model' | lower)
   case "$class:$model" in
     low:*|moderate:*|*:|*:inherit) ;;
+    *)
+      if [ -f "$here/tbv-config.sh" ] && (. "$here/tbv-config.sh" && tbv_conf_values model.economy) | lower | grep -qxF -- "$model"; then
+        block "BLOCKED: slice $slice is $class risk; its builder inherits the session model (drop model: $model, your configured economy model)."
+      fi ;;
+  esac
+  case "$class:$model" in
+    low:*|moderate:*|*:|*:inherit) ;;
     *:*economy*|*:*sonnet*|*:*haiku*|*:*fast*|*:*mini*|*:*nano*|*:*flash*|*:*lite*)
       block "BLOCKED: slice $slice is $class risk; its builder inherits the session model (drop model: $model)." ;;
   esac

@@ -1536,8 +1536,9 @@ rm -rf "$repo"
 
 echo "== generate-agents.sh / agents-md.sh =="
 gen=$(mktemp -d)
-"$GENERATE" copilot "$gen/copilot" >/dev/null
-"$GENERATE" cursor "$gen/cursor" >/dev/null
+TBV_CONFIG=/dev/null "$GENERATE" copilot "$gen/copilot" >/dev/null
+TBV_CONFIG=/dev/null "$GENERATE" cursor "$gen/cursor" >/dev/null
+TBV_CONFIG=/dev/null "$GENERATE" generic "$gen/generic" >/dev/null
 n_src=$(find "$ROOT/agents" -name '*.md' | wc -l)
 if [ "$(find "$gen/copilot" -name '*.agent.md' | wc -l)" -eq $((n_src + 1)) ]; then
   ok "copilot target emits every agent plus the orchestrator"
@@ -1586,6 +1587,27 @@ else
 fi
 status=0; "$GENERATE" bogus >/dev/null 2>&1 || status=$?
 if [ "$status" -eq 1 ]; then ok "unknown target exits 1"; else bad "unknown target exits 1" "exit $status"; fi
+if [ "$(find "$gen/generic" -name '*.md' | wc -l)" -eq "$n_src" ] && ! grep -q '^model:' "$gen/generic/reviewer.md" \
+   && grep -q '^name: builder$' "$gen/generic/builder.md" && grep -qF 'tbv run -- <command>' "$gen/generic/builder.md"; then
+  ok "generic target emits every role as plain markdown with no model unless one is configured"
+else
+  bad "generic target emits every role as plain markdown with no model unless one is configured" "$(head -5 "$gen/generic/reviewer.md")"
+fi
+status=0; out=$("$GENERATE" bogus 2>&1) || status=$?
+if echo "$out" | grep -q 'claude|copilot|cursor|generic'; then ok "the usage lists every adapter in adapters/"; else bad "the usage lists every adapter in adapters/" "$out"; fi
+gconf=$(mktemp)
+printf 'model.economy=small-model\nmodel.economy.claude=haiku\n' > "$gconf"
+TBV_CONFIG="$gconf" "$GENERATE" copilot "$gen/copilot-tier" >/dev/null
+TBV_CONFIG="$gconf" "$GENERATE" cursor "$gen/cursor-tier" >/dev/null
+TBV_CONFIG="$gconf" "$GENERATE" claude "$gen/claude-tier" >/dev/null
+if grep -q '^model: small-model$' "$gen/copilot-tier/reviewer.agent.md" && ! grep -q '^model:' "$gen/copilot-tier/builder.agent.md" \
+   && grep -q '^model: small-model$' "$gen/cursor-tier/reviewer.md" && grep -q '^model: inherit$' "$gen/cursor-tier/builder.md" \
+   && grep -q '^model: haiku$' "$gen/claude-tier/reviewer.md" && grep -q '^model: inherit$' "$gen/claude-tier/builder.md"; then
+  ok "model.economy in ~/.tbv/config names the economy model for every tool, and model.economy.<tool> overrides it for one"
+else
+  bad "model.economy in ~/.tbv/config names the economy model for every tool, and model.economy.<tool> overrides it for one" "$(grep -H '^model' "$gen"/*-tier/reviewer* "$gen"/*-tier/builder*)"
+fi
+rm -f "$gconf"
 proj="$gen/proj"; mkdir -p "$proj"
 first=$(AGENTS_MD_SRC="$ROOT/PROTOCOL.md" "$AGENTS_MD" "$proj")
 second=$(AGENTS_MD_SRC="$ROOT/PROTOCOL.md" "$AGENTS_MD" "$proj")
@@ -1650,6 +1672,8 @@ if [ "$status" -eq 2 ] && echo "$out" | grep -q "must be vault/ui/<feature-slug>
 lines_before=$(wc -l < "$urepo/.git/tbv/approvals.jsonl")
 status=0; out=$(cd "$urepo" && CLAUDECODE=1 "$APPROVE_UI" vault/ui/notes/contract.md 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell"; then ok "approve-ui.sh refuses inside an agent's shell"; else bad "approve-ui.sh refuses inside an agent's shell" "exit $status: $out"; fi
+status=0; out=$(cd "$urepo" && env -u CLAUDECODE TBV_AGENT=1 "$APPROVE_UI" vault/ui/notes/contract.md 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "TBV_AGENT is set"; then ok "approve-ui.sh refuses when TBV_AGENT marks a bring-your-own agent's shell"; else bad "approve-ui.sh refuses when TBV_AGENT marks a bring-your-own agent's shell" "exit $status: $out"; fi
 status=0; out=$(cd "$urepo" && echo "APPROVE UI notes" | env -u CLAUDECODE "$APPROVE_UI" vault/ui/notes/contract.md 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -qE "$refusal_ok" && [ "$(wc -l < "$urepo/.git/tbv/approvals.jsonl")" -eq "$lines_before" ]; then
   ok "approve-ui.sh refuses piped input and writes nothing"
@@ -2356,6 +2380,12 @@ expect_block "a high-risk builder can't drop to sonnet" spawn_in "$repo" "$(brie
 expect_block "a high-risk builder can't drop to the economy tier under any tool's name for it" spawn_in "$repo" "$(brief S002 high)" fast
 expect_allow "a high-risk builder may name the session model explicitly" spawn_in "$repo" "$(brief S002 high)" inherit
 expect_allow "a low-risk builder may run on sonnet" spawn_in "$repo" "$(brief S001 low)" sonnet
+econf=$(mktemp)
+printf 'model.economy.copilot=Qwen3-Coder\n' > "$econf"
+TBV_CONFIG="$econf" expect_block "a high-risk builder can't drop to the economy model named in ~/.tbv/config, whatever it is called" spawn_in "$repo" "$(brief S002 high)" qwen3-coder
+TBV_CONFIG="$econf" expect_allow "a low-risk builder may run on the configured economy model" spawn_in "$repo" "$(brief S001 low)" qwen3-coder
+TBV_CONFIG=/dev/null expect_allow "a model no config names economy is left to the session's choice" spawn_in "$repo" "$(brief S002 high)" qwen3-coder
+rm -f "$econf"
 status=0; out=$(rg "$repo" check S003 build) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "approve-risk.sh authorize S003"; then ok "a critical slice stops before building, naming the authorization"; else bad "a critical slice stops before building, naming the authorization" "$out"; fi
 expect_block "a critical builder can't spawn without a human authorization" spawn_in "$repo" "$(brief S003 critical)"
@@ -3464,6 +3494,46 @@ else
   bad "agents for tools with no output-compacting hook are told to run noisy commands through tbv run" "$(tail -3 "$home/.copilot/agents/builder.agent.md")"
 fi
 rm -rf "$home"
+
+echo "== install.sh — bring your own agent =="
+home=$(mktemp -d)
+status=0; out=$(HOME="$home" TBV_OFFLINE=1 TBV_TOOLS=generic "$INSTALL" 2>&1) || status=$?
+if [ "$status" -eq 0 ] && [ ! -e "$home/.claude" ] && [ ! -e "$home/.copilot" ] && [ ! -e "$home/.cursor" ] \
+   && [ -f "$home/.tbv/adapters/generic.sh" ] && [ -f "$home/.tbv/agents/builder.md" ] \
+   && echo "$out" | grep -q '^Any other agent (AGENTS.md): protocol → each project' && grep -qx 'tools=generic' "$home/.tbv/config"; then
+  ok "TBV_TOOLS=generic installs for any AGENTS.md agent, writes into no tool's folder, and records the choice"
+else
+  bad "TBV_TOOLS=generic installs for any AGENTS.md agent, writes into no tool's folder, and records the choice" "exit $status: $(ls -a "$home") $out"
+fi
+printf 'generic.dirs=~/.codex, ~/my agent\n' >> "$home/.tbv/config"
+status=0; out=$(HOME="$home" TBV_OFFLINE=1 "$INSTALL" 2>&1) || status=$?
+if [ "$status" -eq 0 ] && [ ! -e "$home/.copilot" ] && [ -f "$home/.codex/agents/reviewer.md" ] && [ -f "$home/.codex/skills/grill/SKILL.md" ] \
+   && [ -f "$home/my agent/agents/builder.md" ] && [ "$(grep -c '^tools=' "$home/.tbv/config")" = "1" ]; then
+  ok "a later install with no TBV_TOOLS keeps the recorded tools, and generic.dirs gets the agents and skills"
+else
+  bad "a later install with no TBV_TOOLS keeps the recorded tools, and generic.dirs gets the agents and skills" "exit $status: $(ls -a "$home") $out"
+fi
+printf 'model.economy=gpt-5-mini\n' >> "$home/.tbv/config"
+HOME="$home" TBV_OFFLINE=1 TBV_TOOLS=copilot "$INSTALL" >/dev/null 2>&1
+if grep -qx 'tools=copilot' "$home/.tbv/config" && grep -q '^model: gpt-5-mini$' "$home/.copilot/agents/reviewer.agent.md" \
+   && grep -q '^generic.dirs=' "$home/.tbv/config" && grep -q '^# tbv settings' "$home/.tbv/config"; then
+  ok "a new TBV_TOOLS replaces only the tools line of ~/.tbv/config and the configured economy model reaches Copilot's agents"
+else
+  bad "a new TBV_TOOLS replaces only the tools line of ~/.tbv/config and the configured economy model reaches Copilot's agents" "$(cat "$home/.tbv/config")"
+fi
+rm -rf "$home"
+
+DETECT="$ROOT/scripts/agent-detect.sh"
+dconf=$(mktemp)
+printf 'agent.processes=my-agent,other-agent\n' > "$dconf"
+procs=$(TBV_CONFIG="$dconf" bash -c '. "$1"; agent_processes' _ "$DETECT")
+if printf '%s\n' "$procs" | grep -qx codex && printf '%s\n' "$procs" | grep -qx gemini && printf '%s\n' "$procs" | grep -qx claude \
+   && printf '%s\n' "$procs" | grep -qx my-agent && printf '%s\n' "$procs" | grep -qx cursor-agent; then
+  ok "the approval scripts treat every adapter's agent process, and any named in agent.processes, as an agent"
+else
+  bad "the approval scripts treat every adapter's agent process, and any named in agent.processes, as an agent" "$procs"
+fi
+rm -f "$dconf"
 
 echo "== install.sh — an install made in ~/.claude moves to ~/.tbv =="
 home=$(mktemp -d)

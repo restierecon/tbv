@@ -8,20 +8,35 @@ DEST="$HOME/.tbv"
 CLAUDE="$HOME/.claude"
 TS=$(date +%Y%m%d-%H%M%S)
 
-if [ -n "${TBV_TOOLS:-}" ]; then
-  TOOLS=" $(printf '%s' "$TBV_TOOLS" | tr ',' ' ') "
+# shellcheck source=/dev/null
+. "$SRC/scripts/tbv-config.sh"
+ADAPTERS=""
+for f in "$SRC"/adapters/*.sh; do
+  [ -e "$f" ] || continue
+  # shellcheck source=/dev/null
+  . "$f"
+  ADAPTERS="$ADAPTERS $(basename "$f" .sh)"
+done
+ADAPTERS="$ADAPTERS "
+adapter_list=$(printf '%s' "$ADAPTERS" | xargs | sed 's/ /, /g')
+
+requested="${TBV_TOOLS:-}"
+[ -n "$requested" ] || requested=$(TBV_CONFIG="$DEST/config" tbv_conf tools)
+if [ -n "$requested" ]; then
+  TOOLS=" $(printf '%s' "$requested" | tr ',' ' ') "
   for t in $TOOLS; do
-    case "$t" in claude|copilot|cursor) ;; *) echo "install.sh: unknown tool '$t' in TBV_TOOLS (claude, copilot, cursor)" >&2; exit 1 ;; esac
+    case "$ADAPTERS" in *" $t "*) ;; *) echo "install.sh: unknown tool '$t' in TBV_TOOLS ($adapter_list)" >&2; exit 1 ;; esac
   done
 else
-  TOOLS=" copilot "
-  if [ -d "$CLAUDE" ] || command -v claude >/dev/null 2>&1; then TOOLS="$TOOLS claude "; fi
-  if [ -d "$HOME/.cursor" ] || command -v cursor >/dev/null 2>&1 || command -v cursor-agent >/dev/null 2>&1 || [ "${CURSOR:-}" = "1" ]; then TOOLS="$TOOLS cursor "; fi
+  TOOLS=" "
+  for t in $ADAPTERS; do
+    if "${t}_detect"; then TOOLS="$TOOLS$t "; fi
+  done
 fi
 want() { case "$TOOLS" in *" $1 "*) return 0 ;; esac; return 1; }
 
 echo "Installing tbv → $DEST"
-mkdir -p "$DEST"/{agents,scripts,skills,bin}
+mkdir -p "$DEST"/{agents,adapters,scripts,skills,bin}
 
 legacy=""
 if [ -f "$CLAUDE/tbv.version" ] || { [ -f "$CLAUDE/scripts/guard.sh" ] && [ ! -L "$CLAUDE/scripts/guard.sh" ]; }; then
@@ -46,6 +61,8 @@ fi
 cp "$SRC/PROTOCOL.md" "$DEST/PROTOCOL.md"
 rm -f "$DEST"/agents/*.md
 cp "$SRC"/agents/*.md "$DEST/agents/"
+rm -f "$DEST"/adapters/*.sh
+cp "$SRC"/adapters/*.sh "$DEST/adapters/"
 cp "$SRC"/scripts/*.sh "$SRC"/scripts/*.py "$SRC"/scripts/*.html "$SRC"/scripts/tbv "$DEST/scripts/"
 rm -rf "$DEST/scripts/codemap"
 cp -R "$SRC/scripts/codemap" "$DEST/scripts/codemap"
@@ -113,131 +130,29 @@ merge_settings() {
   ' "$1" "$2"
 }
 
-claude_status="not set up (no ~/.claude and no claude on PATH; TBV_TOOLS=claude,copilot sets it up anyway)"
-if want claude; then
-  mkdir -p "$CLAUDE"/{agents,skills}
-  if [ -f "$CLAUDE/CLAUDE.md" ] && ! cmp -s "$SRC/PROTOCOL.md" "$CLAUDE/CLAUDE.md"; then
-    cp "$CLAUDE/CLAUDE.md" "$CLAUDE/CLAUDE.md.bak-$TS"
-    echo "  backed up existing CLAUDE.md → CLAUDE.md.bak-$TS"
-  fi
-  cp "$SRC/PROTOCOL.md" "$CLAUDE/CLAUDE.md"
-
-  if [ -f "$CLAUDE/settings.json" ] && ! cmp -s "$SRC/settings.json" "$CLAUDE/settings.json"; then
-    merged=$(mktemp)
-    if command -v jq >/dev/null 2>&1 && merge_settings "$CLAUDE/settings.json" "$SRC/settings.json" > "$merged" 2>/dev/null; then
-      if [ "$(jq -S . "$merged")" != "$(jq -S . "$CLAUDE/settings.json")" ]; then
-        cp "$CLAUDE/settings.json" "$CLAUDE/settings.json.bak-$TS"
-        cat "$merged" > "$CLAUDE/settings.json"
-        echo "  merged this setup's hooks and permissions into your settings.json (yours kept; backup → settings.json.bak-$TS)"
-      fi
-    else
-      cp "$SRC/settings.json" "$CLAUDE/settings.json.new-$TS"
-      echo "  !! existing settings.json kept (it could not be merged: jq missing or the file is not valid JSON). Merge permissions+hooks from settings.json.new-$TS manually."
-    fi
-    rm -f "$merged"
-  else
-    cp "$SRC/settings.json" "$CLAUDE/settings.json"
-  fi
-
-  for old in init-vault harvest; do
-    if [ -f "$CLAUDE/commands/$old.md" ]; then
-      mv "$CLAUDE/commands/$old.md" "$CLAUDE/commands/$old.md.bak-$TS"
-      echo "  retired commands/$old.md (now the $old skill) → $old.md.bak-$TS"
-    fi
-  done
-  if [ -d "$CLAUDE/skills/init-vault" ]; then
-    mv "$CLAUDE/skills/init-vault" "$CLAUDE/init-vault-skill.bak-$TS"
-    echo "  retired skills/init-vault (renamed /init-codebase) → init-vault-skill.bak-$TS"
-  fi
-  retire "$CLAUDE/agents/scribe.md" "$CLAUDE/scribe-agent.md" "vault memory layer dropped"
-  retire "$CLAUDE/skills/compaction" "$CLAUDE/compaction-skill" "vault memory layer dropped"
-  "$DEST/scripts/generate-agents.sh" claude "$CLAUDE/agents" >/dev/null
-  install_skills "$CLAUDE/skills"
-  claude_status="protocol → ~/.claude/CLAUDE.md, agents → ~/.claude/agents/, skills → ~/.claude/skills/, hooks and permissions → ~/.claude/settings.json"
+if [ ! -f "$DEST/config" ]; then
+  cat > "$DEST/config" <<'CONFIG'
+# tbv settings for this machine. install.sh writes only the tools= line, and only when TBV_TOOLS is set.
+# tools=claude,copilot          the agent tools to set up (TBV_TOOLS=... ./install.sh records it here)
+# model.economy=gpt-5-mini      the model behind the economy tier, for every tool
+# model.economy.claude=sonnet   ... or for one tool (claude, copilot, cursor, generic)
+# generic.dirs=~/.codex         folders that get agents/ and skills/ for the generic adapter
+CONFIG
 fi
 
-copilot_status="not selected (TBV_TOOLS leaves it out)"
-if want copilot; then
-  retire "$HOME/.copilot/agents/scribe.agent.md" "$HOME/.copilot/scribe-agent.md" "vault memory layer dropped"
-  "$DEST/scripts/generate-agents.sh" copilot >/dev/null
-  install_skills "$HOME/.copilot/skills"
-  copilot_status="agents → ~/.copilot/agents/, skills → ~/.copilot/skills/, hooks SKIPPED (install jq, re-run)"
-  if command -v jq >/dev/null 2>&1; then
-    mkdir -p "$HOME/.copilot/hooks"
-    scripts="$DEST/scripts" win_bash="" scripts_ps=""
-    git_root=$(cygpath -u "$(cygpath -w / 2>/dev/null)" 2>/dev/null || true)
-    if command -v cygpath >/dev/null 2>&1 && [ -x "${git_root%/}/bin/bash.exe" ]; then
-      scripts=$(cygpath -m "$DEST/scripts")
-      win_bash="$(cygpath -w /)\\bin\\bash.exe"
-      win_bash=${win_bash//\'/\'\'}
-      scripts_ps=${scripts//\'/\'\'}
-    fi
-    hooks_tmp=$(mktemp)
-    jq -n --arg s "$scripts" --arg b "$win_bash" --arg p "$scripts_ps" --arg q "'" '
-      def hook($name): {type: "command", command: ($s + "/" + $name), timeout: 60}
-        + (if $b == "" then {} else ("& " + $q + $b + $q + " " + $q + $p + "/" + $name + $q + "; exit $LASTEXITCODE") as $ps | {windows: $ps, powershell: $ps} end);
-      {
-        version: 1,
-        hooks: {
-          SessionStart: [hook("session-start.sh")],
-          PreToolUse:   [hook("guard.sh"), hook("vault-guard.sh")],
-          PostToolUse:  [hook("lint.sh"), hook("vault-guard.sh")],
-          SubagentStop: [hook("vault-guard.sh")],
-          Stop:         [hook("checkpoint.sh")]
-        }
-      }' > "$hooks_tmp"
-    copilot_hooks="$HOME/.copilot/hooks/tbv.json"
-    if [ -f "$copilot_hooks" ] && grep -qF '/.claude/scripts/' "$copilot_hooks" && ! grep -qF '/.tbv/scripts/' "$copilot_hooks"; then
-      mv "$copilot_hooks" "$copilot_hooks.bak-$TS"
-      echo "  replaced ~/.copilot/hooks/tbv.json, which still ran the scripts from ~/.claude (old file → tbv.json.bak-$TS)"
-    fi
-    if [ -f "$copilot_hooks" ] && ! cmp -s "$hooks_tmp" "$copilot_hooks"; then
-      mv "$hooks_tmp" "$copilot_hooks.new-$TS"
-      echo "  !! existing ~/.copilot/hooks/tbv.json kept. Merge hooks from tbv.json.new-$TS manually."
-    else
-      mv "$hooks_tmp" "$copilot_hooks"
-    fi
-    copilot_status="agents → ~/.copilot/agents/, skills → ~/.copilot/skills/, hooks → ~/.copilot/hooks/tbv.json (VS Code and the Copilot CLI both read it; leave chat.useClaudeHooks off, or every hook runs twice)"
-  fi
-fi
-
-cursor_status="not detected (re-run with CURSOR=1 to set it up anyway)"
-if want cursor; then
-  retire "$HOME/.cursor/agents/scribe.md" "$HOME/.cursor/scribe-agent.md" "vault memory layer dropped"
-  "$DEST/scripts/generate-agents.sh" cursor >/dev/null
-  install_skills "$HOME/.cursor/skills"
-  if command -v jq >/dev/null 2>&1; then
-    hooks_tmp=$(mktemp)
-    jq -n --arg s "$DEST/scripts" '{
-      version: 1,
-      hooks: {
-        sessionStart:         [{command: ($s + "/session-start.sh")}],
-        preToolUse:           [{command: ($s + "/guard.sh"), failClosed: true}, {command: ($s + "/vault-guard.sh")}],
-        beforeShellExecution: [{command: ($s + "/guard.sh"), failClosed: true}],
-        beforeReadFile:       [{command: ($s + "/guard.sh"), failClosed: true}],
-        afterFileEdit:        [{command: ($s + "/lint.sh")}],
-        postToolUse:          [{command: ($s + "/lint.sh")}, {command: ($s + "/vault-guard.sh")}],
-        postToolUseFailure:   [{command: ($s + "/vault-guard.sh")}],
-        subagentStop:         [{command: ($s + "/vault-guard.sh")}],
-        stop:                 [{command: ($s + "/checkpoint.sh")}]
-      }
-    }' > "$hooks_tmp"
-    cursor_hooks="$HOME/.cursor/hooks.json"
-    if [ -f "$cursor_hooks" ] \
-       && jq -e --arg old "$CLAUDE/scripts/" '[.hooks[]?[]?.command] | length > 0 and all(.[]; type == "string" and startswith($old))' "$cursor_hooks" >/dev/null 2>&1; then
-      mv "$cursor_hooks" "$cursor_hooks.bak-$TS"
-      echo "  replaced ~/.cursor/hooks.json, which still ran the scripts from ~/.claude (old file → hooks.json.bak-$TS)"
-    fi
-    if [ -f "$cursor_hooks" ] && ! cmp -s "$hooks_tmp" "$cursor_hooks"; then
-      mv "$hooks_tmp" "$cursor_hooks.new-$TS"
-      echo "  !! existing ~/.cursor/hooks.json kept. Merge hooks from hooks.json.new-$TS manually."
-    else
-      mv "$hooks_tmp" "$cursor_hooks"
-    fi
-    cursor_status="agents → ~/.cursor/agents/, skills → ~/.cursor/skills/, hooks → ~/.cursor/hooks.json"
+summary=()
+for t in $ADAPTERS; do
+  label_var="${t}_label" skipped_var="${t}_skipped"
+  if want "$t"; then
+    status=""
+    "${t}_install"
   else
-    cursor_status="agents → ~/.cursor/agents/, skills → ~/.cursor/skills/; hooks SKIPPED (install jq, re-run)"
+    status="${!skipped_var}"
   fi
+  summary+=("${!label_var}: $status")
+done
+if [ -n "${TBV_TOOLS:-}" ]; then
+  TBV_CONFIG="$DEST/config" tbv_conf_set tools "$(printf '%s' "$TOOLS" | xargs | tr ' ' ',')"
 fi
 
 echo ""
@@ -245,13 +160,11 @@ n_agents=$(find "$SRC/agents" -name '*.md' | wc -l | tr -d ' ')
 n_skills=$(find "$SRC/skills" -name SKILL.md | wc -l | tr -d ' ')
 n_scripts=$(find "$SRC/scripts" -name '*.sh' | wc -l | tr -d ' ')
 echo "Installed in ~/.tbv: $n_agents agents · $n_skills skills (incl. /init-codebase, /harvest) · $n_scripts scripts · PROTOCOL.md"
-echo "Claude Code: $claude_status"
-echo "GitHub Copilot (VS Code and CLI): $copilot_status"
-echo "Cursor: $cursor_status"
+printf '%s\n' "${summary[@]}"
 echo ""
 if "$DEST/scripts/tbv" config >/dev/null 2>&1; then
   if want claude; then
-    echo "Context firewall: Claude Code's PreToolUse/PostToolUse hooks compact noisy shell output; in Cursor and Copilot the agents run noisy commands through '~/.tbv/scripts/tbv run --' (see ~/.tbv/context-firewall/README.md)"
+    echo "Context firewall: Claude Code's PreToolUse/PostToolUse hooks compact noisy shell output; in every other tool the agents run noisy commands through '~/.tbv/scripts/tbv run --' (see ~/.tbv/context-firewall/README.md)"
   else
     echo "Context firewall: the agents run noisy commands through '~/.tbv/scripts/tbv run --'; ~/.tbv/scripts/tbv retrieves what it kept (see ~/.tbv/context-firewall/README.md)"
   fi
@@ -270,6 +183,6 @@ command -v gitleaks >/dev/null 2>&1 || echo "  gitleaks (secret-scan before chec
 command -v semgrep >/dev/null 2>&1  || echo "  semgrep (auditor scanner): brew install semgrep · pip install semgrep"
 command -v ruff >/dev/null 2>&1     || echo "  ruff (python lint loop): pip install ruff"
 echo ""
-echo "Next: open any project in Claude Code, Cursor or Copilot and run the init-codebase skill (/init-codebase)."
+echo "Next: open any project in your agent (Claude Code, Cursor, Copilot, or any tool that reads AGENTS.md) and run the init-codebase skill (/init-codebase)."
 echo "Copilot cloud agent: run ~/.tbv/scripts/cloud-agent.sh in the project and commit what it writes."
 echo "First feature: run /grill before decomposing. Dial starts at supervised — earn semi via evals/."

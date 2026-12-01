@@ -9,26 +9,16 @@ usage() {
 }
 refuse() { echo "approve-ui.sh: $1" >&2; exit 1; }
 
-under_agent() {
-  local pid="$PPID" n=0 comm args
-  while [ "${pid:-0}" -gt 1 ] && [ "$n" -lt 64 ]; do
-    comm=$(ps -o comm= -p "$pid" 2>/dev/null) || return 1
-    args=$(ps -o args= -p "$pid" 2>/dev/null)
-    case "${comm##*/}" in claude|claude.exe|copilot|copilot.exe|cursor-agent|cursor-agent.exe) return 0 ;; esac
-    case "$args" in *@anthropic-ai/claude-code*|*/claude-code/cli.js*|*@github/copilot*|*cursor-agent*) return 0 ;; esac
-    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ') || return 1
-    n=$((n + 1))
-  done
-  return 1
-}
+# shellcheck source=/dev/null
+. "$(dirname "$0")/agent-detect.sh" || refuse "agent-detect.sh is missing next to this script; re-run install.sh"
 
 [ $# -eq 1 ] || usage
 contract="$1"
 
-for marker in CLAUDECODE CURSOR_AGENT COPILOT_AGENT TBV_AGENT; do
-  [ -z "${!marker:-}" ] || refuse "refusing inside an agent's shell ($marker is set). Approval is a human decision: run this yourself in your own terminal."
-done
-under_agent && refuse "refusing inside an agent's shell (a Claude Code, Copilot CLI or Cursor agent process started this one). Approval is a human decision: run this yourself in your own terminal."
+if marker=$(agent_env_set); then
+  refuse "refusing inside an agent's shell ($marker is set). Approval is a human decision: run this yourself in your own terminal."
+fi
+under_agent && refuse "refusing inside an agent's shell (an agent process such as Claude Code, Copilot CLI, Cursor, Codex or Gemini CLI started this one). Approval is a human decision: run this yourself in your own terminal."
 { [ -t 0 ] && [ -t 1 ]; } || refuse "needs an interactive terminal. Run it yourself, outside any agent: approval is a human decision."
 { : </dev/tty; } 2>/dev/null || refuse "cannot open /dev/tty. Run it yourself in an interactive terminal."
 command -v jq >/dev/null 2>&1 || refuse "jq is required (brew install jq · winget install jqlang.jq · apt install jq)"
