@@ -21,6 +21,13 @@ case "$event" in
         if [ "$status" -ne 0 ] && [ -n "$msg" ]; then jq -cn --arg m "$msg" '{additional_context: $m}'; fi ;;
     esac
     exit 0 ;;
+  PostToolUse|PostToolUseFailure)
+    if echo "$input" | jq -e 'has("tool_result") or (.hook_event_name == "PostToolUseFailure" and has("timestamp"))' >/dev/null 2>&1; then
+      status=0
+      msg=$(printf '%s' "$input" | jq -c 'del(.tool_result, .timestamp)' | "$0" 2>&1 >/dev/null) || status=$?
+      if [ "$status" -ne 0 ] && [ -n "$msg" ]; then jq -cn --arg m "$msg" '{additionalContext: $m}'; fi
+      exit 0
+    fi ;;
 esac
 if [ -n "$cwd" ] && [ -d "$cwd" ]; then cd "$cwd" || exit 0; fi
 

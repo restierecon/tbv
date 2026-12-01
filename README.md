@@ -162,8 +162,13 @@ Enforcement is mechanical, not prose:
   or `claude-vscode` (set `TBV_CHAT_ENTRYPOINTS` to change the list), not a remote
   session, and the Claude Code process must not be running with `-p`/`--print` or SDK
   stream flags. A diff over 800 lines (`TBV_CHAT_DIFF_LINES`) goes to the terminal
-  instead. Anything else you type passes through untouched. Copilot CLI and Cursor keep
-  the terminal command.
+  instead. Anything else you type passes through untouched. Copilot and Cursor keep
+  the terminal command. Copilot's hooks can't stop a prompt: the Copilot harness drops a
+  config-file `userPromptSubmitted` hook's output. Cursor's `beforeSubmitPrompt` can, but
+  Cursor also runs `~/.claude/settings.json` hooks by default (Third-Party Imports), so
+  approve-chat.sh runs there too: it sees no Claude Code session, refuses, and stops the
+  message with Cursor's `{"continue": false, "user_message": …}` so the refusal reaches you
+  instead of the model.
 - **Audit** — every assessment, reassessment, scope expansion, rollback and verdict is a
   log.jsonl line (`risk`, `scope`, `rollback` events carry score and hash); the check
   refuses a log.jsonl that no longer starts with its committed content.
@@ -896,6 +901,18 @@ firewall's hooks rewrite and compact shell output on their own, because only Cla
 Code lets a PostToolUse hook replace what the model sees.
 
 ### GitHub Copilot in VS Code
+VS Code now has two session targets. **Local**, which the notes below were first
+written against, is deprecated and will be removed by February 2027; the **Copilot**
+harness (the runtime the Copilot CLI uses) replaces it. `~/.copilot/hooks/tbv.json` works
+for both: its PascalCase event names select the snake_case, VS Code-compatible payload
+in the Copilot harness, which reports Claude tool names (`Bash`, `Read`, `Edit`, `Agent`)
+that guard.sh already reads. Under the Copilot harness, session-start.sh answers with
+top-level `additionalContext`, and lint.sh and vault-guard.sh report through
+`additionalContext` instead of exit 2, which there only warns you, not the agent.
+Settings that configure only Local: `chat.useClaudeHooks`, `chat.hookFilesLocations`,
+and the orchestrator's `agents:` roster (the Copilot harness ignores it and delegates
+through its `task` tool).
+
 - Hooks → `~/.copilot/hooks/tbv.json` (PascalCase events, absolute script paths, a 60 s
   timeout), which the **Local** session target loads with no setting to flip. Leave
   `chat.useClaudeHooks` off: with it on, VS Code also runs the `~/.claude/settings.json`
@@ -905,8 +922,8 @@ Code lets a PostToolUse hook replace what the model sees.
   `multi_replace_string_in_file` and `apply_patch`, and `runSubagent`'s `agentName`
   and `model` for the brief and risk checks. VS Code has no matchers, so `lint.sh` skips
   read-only tools itself and never reformats a file the agent only read.
-  `session-start.sh` answers with `hookSpecificOutput` JSON, the only SessionStart form
-  VS Code reads.
+  `session-start.sh` answers with `hookSpecificOutput` JSON (what Local reads) and
+  top-level `additionalContext` (what the Copilot harness reads).
 - Agents → `~/.copilot/agents/*.agent.md`, plus an `orchestrator` agent that plays the
   Director and dispatches the others as subagents (its `agents:` roster is generated
   from `agents/`). Tools are mapped to VS Code's sets (`read`, `edit`, `search`,
@@ -915,8 +932,10 @@ Code lets a PostToolUse hook replace what the model sees.
 - Skills → `~/.copilot/skills/`.
 - Protocol → the project's AGENTS.md (see [AGENTS.md](#agentsmd)).
 
-Limits under VS Code (checked against VS Code's source, not just its docs): only the
-**Local** session target uses these hooks. VS Code has no `PostToolUseFailure`, so
+Limits under the Local target (checked against VS Code's source, not just its docs;
+GitHub's hooks reference says the Copilot harness adds `PostToolUseFailure` and puts
+`agent_id` in subagents' payloads, which tbv.json doesn't use yet). Local has no
+`PostToolUseFailure`, so
 vault-guard.sh only restores human-only files after a tool call that succeeded (guard.sh
 still refuses the commands up front). Subagents run the same hooks, but the payloads
 carry no `agent_id`, so the subagent-only blocks in guard.sh can't tell a subagent's
@@ -1004,6 +1023,14 @@ Known gaps under Cursor:
   `sessionStart`'s `additional_context` isn't injected. If the agent doesn't see its
   live slices, it can read `vault/task-tree.json` and `git log` itself.
 - **No hooks on Windows.** See Windows below.
+- **Cursor's docs moved.** cursor.com/docs now redirects to the Grok Build docs
+  (docs.grok.com/build/agents-window). The Agents Window (the editor) reads everything
+  above unchanged. The Terminal UI (`grok`, which replaces the old `cursor-agent` CLI)
+  reads `.cursor/hooks.json` and `.claude/settings.json` hooks too, but sends camelCase
+  fields (`hookEventName`, `toolName`, `toolInput`) that these scripts don't read yet,
+  so guard.sh can't see what it is checking there. It also reads subagents from
+  `~/.grok/agents/`, not `~/.cursor/agents/`. Until it is supported, run tbv's Cursor
+  workflow in the editor. The old `cursor-agent` CLI never read `~/.cursor/agents/`.
 
 ## Windows
 Every script is bash, so on Windows the setup runs in Git Bash (from

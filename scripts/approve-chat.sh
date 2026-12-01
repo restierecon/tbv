@@ -14,7 +14,11 @@ case "${words[1]:-}" in approve|reject) ;; *) exit 0 ;; esac
 [ "$(printf '%s\n' "$prompt" | wc -l | tr -d ' ')" -le 1 ] || exit 0
 
 say() {
-  jq -n --arg r "$1" '{decision: "block", reason: $r}'
+  if jq -e 'has("cursor_version")' <<<"$input" >/dev/null 2>&1; then
+    jq -n --arg r "$1" '{continue: false, user_message: $r}'
+  else
+    jq -n --arg r "$1" '{decision: "block", reason: $r}'
+  fi
   exit 0
 }
 refuse() { say "tbv approve: $1"; }

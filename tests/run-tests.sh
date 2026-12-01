@@ -3683,6 +3683,52 @@ done
 status=0; out=$(env -u CLAUDECODE CURSOR_AGENT=1 "$ROOT/scripts/tbv" approve vault/ui/x/contract.md 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell (CURSOR_AGENT is set)"; then ok "tbv approve refuses inside a Cursor agent's shell"; else bad "tbv approve refuses inside a Cursor agent's shell" "exit $status: $out"; fi
 
+echo "== Copilot harness payloads (PascalCase events, snake_case fields) and Cursor's prompt hook =="
+repo=$(make_repo)
+echo '{"slices":[{"id":"S004","title":"User can sync","status":"todo","depends_on":[]}]}' > "$repo/vault/task-tree.json"
+out=$(cd /tmp && jq -n --arg r "$repo" '{hook_event_name: "SessionStart", session_id: "s", timestamp: "2026-12-01T00:00:00Z", source: "new", cwd: $r}' | "$SESSION_START" 2>/dev/null)
+if echo "$out" | jq -r '.additionalContext' | grep -q "S004 · todo"; then
+  ok "session-start also answers with top-level additionalContext, the only field the Copilot harness reads"
+else
+  bad "session-start also answers with top-level additionalContext, the only field the Copilot harness reads" "$out"
+fi
+rm -rf "$repo"
+
+fakebin=$(mktemp -d)
+tmpdir=$(mktemp -d)
+# shellcheck disable=SC2016
+printf '#!/bin/bash\n[ "$1" = check ] && { echo "E999 fake lint error"; exit 1; }\nexit 0\n' > "$fakebin/ruff"
+chmod +x "$fakebin/ruff"
+touch "$tmpdir/b.py"
+status=0
+out=$(jq -n --arg f "$tmpdir/b.py" '{hook_event_name: "PostToolUse", timestamp: "2026-12-01T00:00:00Z", tool_name: "Edit", tool_input: {path: $f}, tool_result: {result_type: "success", text_result_for_llm: "ok"}}' \
+  | PATH="$fakebin:$PATH" "$LINT" 2>/dev/null) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | jq -r .additionalContext | grep -q "E999"; then
+  ok "lint hands the Copilot harness its errors as additionalContext, since exit 2 there only warns the user"
+else
+  bad "lint hands the Copilot harness its errors as additionalContext, since exit 2 there only warns the user" "exit $status: $out"
+fi
+rm -rf "$fakebin" "$tmpdir"
+
+repo=$(make_vault_repo)
+jq -n --arg cwd "$repo" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "Bash", tool_input: {command: "npm test"}}' | "$VAULT_GUARD" >/dev/null 2>&1
+echo '{"slices":[]}' > "$repo/vault/task-tree.json"
+status=0; out=$(jq -n --arg cwd "$repo" '{hook_event_name: "PostToolUse", timestamp: "2026-12-01T00:00:00Z", cwd: $cwd, tool_name: "Bash", tool_input: {command: "npm test"}, tool_result: {result_type: "success", text_result_for_llm: ""}}' | "$VAULT_GUARD" 2>/dev/null) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | jq -r .additionalContext | grep -q "VAULT CHANGED"; then
+  ok "vault-guard reports vault drift to the Copilot harness as additionalContext"
+else
+  bad "vault-guard reports vault drift to the Copilot harness as additionalContext" "exit $status: $out"
+fi
+rm -rf "$repo"
+
+out=$(jq -n '{hook_event_name: "beforeSubmitPrompt", cursor_version: "3.0.0", prompt: "tbv approve S001"}' \
+  | env -u CLAUDE_CODE_ENTRYPOINT "$ROOT/scripts/approve-chat.sh" 2>/dev/null)
+if [ "$(echo "$out" | jq -r .continue)" = "false" ] && echo "$out" | jq -r .user_message | grep -q "your own terminal"; then
+  ok "approve-chat, run by Cursor from ~/.claude/settings.json, stops the prompt in Cursor's own beforeSubmitPrompt format"
+else
+  bad "approve-chat, run by Cursor from ~/.claude/settings.json, stops the prompt in Cursor's own beforeSubmitPrompt format" "$out"
+fi
+
 echo "== codebase map wiring =="
 if grep -q 'codebase-graph.py impact --base main' "$ROOT/skills/blast-radius/SKILL.md"; then ok "blast-radius starts from the impact block"; else bad "blast-radius starts from the impact block" "missing"; fi
 if grep -q 'codebase-graph.py build' "$ROOT/skills/architecture-review/SKILL.md"; then ok "architecture-review builds the map first"; else bad "architecture-review builds the map first" "missing"; fi
