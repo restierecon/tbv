@@ -3502,7 +3502,9 @@ case "$(uname -s)" in
       bad "each old script path under .claude/scripts links to the new copy, so a project's old gate lines still run" "$(find "$home/.claude/scripts" -maxdepth 1 | head -5)"
     fi ;;
 esac
-if [ "$(jq -r '.hooks.PreToolUse[0].command' "$home/.copilot/hooks/tbv.json" | tr -d '\r')" = "$home/.tbv/scripts/guard.sh" ] && ls "$home"/.copilot/hooks/tbv.json.bak-* >/dev/null 2>&1 \
+copilot_scripts="$home/.tbv/scripts"
+command -v cygpath >/dev/null 2>&1 && copilot_scripts=$(cygpath -m "$copilot_scripts")
+if [ "$(jq -r '.hooks.PreToolUse[0].command' "$home/.copilot/hooks/tbv.json" | tr -d '\r')" = "$copilot_scripts/guard.sh" ] && ls "$home"/.copilot/hooks/tbv.json.bak-* >/dev/null 2>&1 \
    && [ "$(jq -r '.hooks.preToolUse[0].command' "$home/.cursor/hooks.json" | tr -d '\r')" = "$home/.tbv/scripts/guard.sh" ] && ls "$home"/.cursor/hooks.json.bak-* >/dev/null 2>&1; then
   ok "Copilot and Cursor hook files that only ran the old scripts are replaced, with the old file kept beside them"
 else
