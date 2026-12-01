@@ -2391,16 +2391,69 @@ else
   bad "a chat approval with the wrong code records nothing" "$out"
 fi
 out=$(chat "$repo" "tbv approve S003 $code" sdk-ts | jq -r .reason)
-if echo "$out" | grep -q "only in an interactive Claude Code session" && [ "$(wc -l < "$repo/.git/tbv/approvals.jsonl" 2>/dev/null || echo 0)" -eq "$lines_before" ]; then
+if echo "$out" | grep -q "surely yours" && [ "$(wc -l < "$repo/.git/tbv/approvals.jsonl" 2>/dev/null || echo 0)" -eq "$lines_before" ]; then
   ok "chat approval is refused outside an interactive session (SDK entrypoint)"
 else
   bad "chat approval is refused outside an interactive session (SDK entrypoint)" "$out"
 fi
-out=$(chat "$repo" "tbv approve S003 $code" cli -p | jq -r .reason)
-if echo "$out" | grep -q "only in an interactive Claude Code session"; then
-  ok "chat approval is refused under claude -p"
+if ps -o comm= -p $$ >/dev/null 2>&1; then
+  out=$(chat "$repo" "tbv approve S003 $code" cli -p | jq -r .reason)
+  if echo "$out" | grep -q "surely yours"; then
+    ok "chat approval is refused under claude -p"
+  else
+    bad "chat approval is refused under claude -p" "$out"
+  fi
 else
-  bad "chat approval is refused under claude -p" "$out"
+  echo "  SKIP  chat approval under claude -p (no ps -o here, as in Git Bash; the entrypoint check still applies)"
+fi
+if ps -o comm= -p $$ >/dev/null 2>&1; then
+  for host in code cursor copilot cursor-agent; do ln -s "$(command -v bash)" "$chatfake/$host"; done
+  editor_chat() {
+    local host="$1" payload="$2"
+    printf '%s' "$payload" | env -u CLAUDE_CODE_ENTRYPOINT -u CURSOR_CODE_REMOTE "$chatfake/$host" -c "\"\$0\"; exit \$?" "$ROOT/scripts/approve-chat.sh"
+  }
+  vscode_payload() { jq -n --arg p "$1" --arg c "$repo" '{hook_event_name: "UserPromptSubmit", session_id: "s", timestamp: "2026-12-01T00:00:00Z", cwd: $c, prompt: $p}'; }
+  cursor_payload() { jq -n --arg p "$1" --arg c "$repo" --arg g "${2:-}" '{hook_event_name: "beforeSubmitPrompt", cursor_version: "3.0.0", generation_id: $g, workspace_roots: [$c], prompt: $p}'; }
+  out=$(editor_chat code "$(vscode_payload "tbv approve S003")")
+  if [ "$(jq -r .continue <<<"$out")" = false ] && jq -r .stopReason <<<"$out" | grep -q -- "--- change brief ---" \
+     && jq -r .stopReason <<<"$out" | grep -q "^To approve, send:  tbv approve S003 $code$"; then
+    ok "VS Code's chat shows the change brief and the same code, as a stopReason that stops the prompt"
+  else
+    bad "VS Code's chat shows the change brief and the same code, as a stopReason that stops the prompt" "$out"
+  fi
+  out=$(editor_chat cursor "$(cursor_payload "tbv approve S003")")
+  if [ "$(jq -r .continue <<<"$out")" = false ] && jq -r .user_message <<<"$out" | grep -q "^To approve, send:  tbv approve S003 $code$"; then
+    ok "Cursor's chat shows the change brief and code as user_message, finding the project from workspace_roots"
+  else
+    bad "Cursor's chat shows the change brief and code as user_message, finding the project from workspace_roots" "$out"
+  fi
+  out=$(editor_chat cursor "$(vscode_payload "tbv approve S003 $code")" | jq -r .stopReason)
+  if echo "$out" | grep -q "surely yours" && [ "$( (wc -l < "$repo/.git/tbv/approvals.jsonl") 2>/dev/null || echo 0)" -eq "$lines_before" ]; then
+    ok "a VS Code-shaped approval that no VS Code window sent is refused"
+  else
+    bad "a VS Code-shaped approval that no VS Code window sent is refused" "$out"
+  fi
+  for cli in copilot cursor-agent; do
+    out=$(editor_chat "$cli" "$(vscode_payload "tbv approve S003 $code")" | jq -r .stopReason)
+    if echo "$out" | grep -q "surely yours" && [ "$( (wc -l < "$repo/.git/tbv/approvals.jsonl") 2>/dev/null || echo 0)" -eq "$lines_before" ]; then
+      ok "chat approval is refused when a $cli CLI submitted the prompt"
+    else
+      bad "chat approval is refused when a $cli CLI submitted the prompt" "$out"
+    fi
+  done
+  gen="tbvtest$$"
+  first=$(editor_chat cursor "$(cursor_payload "tbv approve S003" "$gen")")
+  second=$(editor_chat cursor "$(cursor_payload "tbv approve S003" "$gen")")
+  rm -rf "${TMPDIR:-/tmp}/tbv-chat-$(id -u)/$gen"
+  if jq -r .user_message <<<"$first" | grep -q "change brief" && [ -z "$second" ]; then
+    ok "Cursor answers a prompt once when it runs the hook from both hooks.json and ~/.claude/settings.json"
+  else
+    bad "Cursor answers a prompt once when it runs the hook from both hooks.json and ~/.claude/settings.json" "first: $first second: $second"
+  fi
+else
+  echo "  SKIP  chat approval from Cursor and VS Code (no ps -o here, as in Git Bash, so it refuses; see the next test)"
+  out=$(printf '%s' "$(jq -n --arg c "$repo" '{hook_event_name: "UserPromptSubmit", timestamp: "t", cwd: $c, prompt: "tbv approve S003"}')" | "$ROOT/scripts/approve-chat.sh" | jq -r .stopReason)
+  if echo "$out" | grep -q "surely yours"; then ok "without ps -o, chat approval from VS Code is refused"; else bad "without ps -o, chat approval from VS Code is refused" "$out"; fi
 fi
 out=$(chat "$repo" "tbv approve S003 $code" | jq -r .reason)
 if echo "$out" | grep -q "recorded: authorize approve for S003" \
@@ -3363,8 +3416,9 @@ HOME="$home" "$INSTALL" >/dev/null 2>&1
 hooks="$home/.copilot/hooks/tbv.json"
 missing=$(jq -r '.hooks[][].command' "$hooks" 2>/dev/null | tr -d '\r' | while IFS= read -r c; do [ -x "$c" ] || echo "$c"; done)
 if jq -e '.version == 1
-      and (.hooks | keys == ["PostToolUse","PreToolUse","SessionStart","Stop","SubagentStop"])
-      and ([.hooks[][] | .type == "command" and .timeout == 60] | all)' "$hooks" >/dev/null 2>&1 \
+      and (.hooks | keys == ["PostToolUse","PreToolUse","SessionStart","Stop","SubagentStop","UserPromptSubmit"])
+      and ([.hooks[][] | .type == "command" and .timeout == 60] | all)
+      and (.hooks.UserPromptSubmit[0].command | endswith("/approve-chat.sh"))' "$hooks" >/dev/null 2>&1 \
    && [ -z "$missing" ] && jq -r '.hooks.PreToolUse[].command' "$hooks" | tr -d '\r' | grep -q 'guard.sh$'; then
   ok "install writes one hooks file VS Code and the Copilot CLI both read, with absolute paths to the installed scripts"
 else
@@ -3479,7 +3533,8 @@ missing=$(jq -r '.hooks[][].command' "$ch" 2>/dev/null | tr -d '\r' | while IFS=
 if [ -z "$missing" ] && jq -e '.version == 1
      and ([.hooks.preToolUse[], .hooks.beforeShellExecution[], .hooks.beforeReadFile[]] | map(select(.command | endswith("/guard.sh"))) | length == 3 and all(.failClosed == true))
      and ([.hooks.preToolUse[], .hooks.postToolUse[], .hooks.postToolUseFailure[], .hooks.subagentStop[]] | map(select(.command | endswith("/vault-guard.sh"))) | length == 4)
-     and ([.hooks.postToolUse[] | select(.command | endswith("/lint.sh"))] | length == 1)' "$ch" >/dev/null 2>&1; then
+     and ([.hooks.postToolUse[] | select(.command | endswith("/lint.sh"))] | length == 1)
+     and (.hooks.beforeSubmitPrompt[0].command | endswith("/approve-chat.sh"))' "$ch" >/dev/null 2>&1; then
   ok "install wires guard (fail-closed), vault-guard and lint onto Cursor's generic tool events"
 else
   bad "install wires guard (fail-closed), vault-guard and lint onto Cursor's generic tool events" "missing: $missing $(cat "$ch" 2>/dev/null)"
