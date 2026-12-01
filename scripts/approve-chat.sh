@@ -55,7 +55,7 @@ host_kind() {
   esac
   case "$comm" in
     Cursor|cursor|Cursor.exe|"Cursor Helper"*) echo cursor; return ;;
-    Code|code|Code.exe|code-insiders|"Code - Insiders"*|"Code Helper"*|"Code - Insiders Helper"*) echo vscode; return ;;
+    Code|code|Code.exe|code-insiders|"Code - Insiders"*|"Code Helper"*) echo vscode; return ;;
   esac
   case "$args" in
     */Cursor.app/*) echo cursor; return ;;
