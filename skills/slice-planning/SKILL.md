@@ -39,8 +39,9 @@ this is what `depends_on` should encode, not just "did it get planned first."
 ## Instrumentation
 If the slice adds a new I/O or external-call path (network, queue, subprocess,
 third-party API) that will run in production, add an explicit acceptance criterion
-for it: "logs entry/exit with a correlation ID" or equivalent. Observability is not
-an afterthought slice — it ships with the behavior it observes.
+for it: "logs one `<event>` event with the request ID, outcome and duration"
+(observability skill). Observability is not an afterthought slice — it ships with the
+behavior it observes.
 
 ## UI slices
 A slice that renders any part of an approved UI contract (ui-prototype skill) sets

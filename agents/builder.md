@@ -58,9 +58,10 @@ with a line range, not whole.
 - Config via environment; secrets never appear in code or test fixtures
 - New dependency = last resort: prefer stdlib/existing deps; if unavoidable, justify in
   one line in your report (Director logs it as a decision)
-- New I/O or external-call path (network, queue, subprocess, third-party API) gets a
-  structured log line with a correlation ID at entry/exit — plain print/no-op logging
-  leaves that criterion NOT MET, same as an untested failure mode
+- New I/O or external-call path (network, queue, subprocess, third-party API) gets one
+  log event per outcome with the request ID, outcome and duration, through the
+  project's existing logger (observability skill) — plain print/no-op logging leaves
+  that criterion NOT MET, same as an untested failure mode
 
 ## Forbidden (build this way from the start — the reviewer REJECTs any of these)
 - Speculative abstraction: interfaces with one implementation, forwarding wrappers,
