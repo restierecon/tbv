@@ -94,11 +94,11 @@ changes it.
    economy model (`sonnet`, `fast`).
 3. Critical: stop that slice. Add a pending-review.md entry (3-line summary: what,
    the safeguards, cost to reverse) asking the human to run
-   `~/.tbv/scripts/approve-risk.sh authorize <ID>` in their own terminal. Continue
+   `~/.tbv/scripts/tbv approve <ID>` in their own terminal. Continue
    with other slices. `risk-gate.sh pending` and the SessionStart hook list held slices.
 4. Merge with `land-slice.sh <ID>`. It runs `risk-gate.sh check <ID> merge` before
    touching main (guard.sh runs it on the command too) and lands nothing on a FAIL.
-   High and critical need `approve-risk.sh merge <ID>` from the human after the
+   High and critical need the human's `tbv approve <ID>` after the
    reviewer and auditor pass. Ask once, in pending-review.md, and move on.
 5. land-slice.sh logs the merge with the check's CONTROLS line as a signal
    (`merge done`); there is nothing left to log by hand.
@@ -113,19 +113,24 @@ A `scope` FAIL in gate.sh, a builder STATUS: SCOPE-EXPANSION, or a reviewer's
 3. Every check fails until the new assessment is recorded. A higher class brings its
    controls with it (approvals are tied to the assessment hash, so a critical slice
    needs a new authorization).
-4. Lowering a class needs a human: `approve-risk.sh downgrade <ID>`. Until then the
+4. Lowering a class needs a human: `tbv approve <ID>`. Until then the
    highest class ever recorded for the slice sets its controls.
 Scope that grows past the slice's purpose goes back to /grill, not into a reassessment.
 
 ## Human approvals
-`approve-risk.sh <authorize|merge|downgrade> <ID>` runs only in an interactive
+`~/.tbv/scripts/tbv approve [<ID> | <contract>]` runs only in an interactive
 terminal outside any agent (it refuses when an agent marker such as CLAUDECODE or CURSOR_AGENT is set, when a Claude Code, Copilot CLI or Cursor agent process started it, or when stdin isn't a TTY),
-shows the assessment (for merge: the diffstat and controls), and records the typed
-decision in `.git/tbv/approvals.jsonl` with the approver's git email, the
+lists what is waiting (with no argument, every pending authorization, merge, downgrade
+and UI design; with an ID, that slice's), shows a change brief and the assessment (for merge: the full diff and the
+controls), asks approve/reject/skip for each, and records each decision in `.git/tbv/approvals.jsonl` with the approver's git email, the
 assessment hash and, for merge, the patch-id. A later decision supersedes an earlier
 one; a denial blocks. No agent can write that ledger or `vault/risk-policy.json`:
 guard.sh refuses it, and vault-guard.sh restores either file if a tool call changes it.
 Never ask the human to paste a command into an agent's shell; it will refuse.
+In an interactive Claude Code session the human can instead send `tbv approve <ID>` as
+a chat message: a UserPromptSubmit hook answers it with the brief, diff and a code, and
+`tbv approve|reject <ID> <code>` records the decision. Those messages never reach you;
+don't type them, run approve-chat.sh, or echo a code back.
 
 ## Rollback
 Every slice names its rollback before building. After merge, a revert is logged:

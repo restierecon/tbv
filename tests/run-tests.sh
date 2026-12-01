@@ -400,10 +400,10 @@ echo '<p>changed</p>' > "$hrepo/vault/ui/cart/prototype.html"
 expect_block "a UI slice is blocked once its folder changes after approval" guard_builder_in "$hrepo" "$UI_BRIEF"
 msg=$(jq -n --arg cwd "$hrepo" --arg p "$UI_BRIEF" \
   '{tool_name: "Agent", cwd: $cwd, tool_input: {subagent_type: "builder", prompt: $p}}' | "$GUARD" 2>&1 >/dev/null)
-if echo "$msg" | grep -q 'approve-ui.sh vault/ui/cart/contract.md'; then
-  ok "the block names the approve-ui.sh command the human runs"
+if echo "$msg" | grep -q 'tbv approve vault/ui/cart/contract.md'; then
+  ok "the block names the tbv approve command the human runs"
 else
-  bad "the block names the approve-ui.sh command the human runs" "got: $msg"
+  bad "the block names the tbv approve command the human runs" "got: $msg"
 fi
 printf 'not json' > "$hrepo/vault/task-tree.json"
 expect_block "an unreadable task-tree.json fails closed" guard_builder_in "$hrepo" "$HARD_BRIEF"
@@ -1623,8 +1623,8 @@ else
 fi
 rm -rf "$gen"
 
-echo "== ui-approval.sh / approve-ui.sh — human-only UI approval =="
-APPROVE_UI="$ROOT/scripts/approve-ui.sh"
+echo "== ui-approval.sh / tbv approve — human-only UI approval =="
+APPROVE_UI="$ROOT/scripts/approve.sh"
 UI_CHECK="$ROOT/scripts/ui-approval.sh"
 urepo=$(make_repo)
 mkdir -p "$urepo/vault/ui/notes"
@@ -1649,12 +1649,14 @@ status=0; out=$(ui_check src/ui.md) || status=$?
 if [ "$status" -eq 2 ] && echo "$out" | grep -q "must be vault/ui/<feature-slug>/contract.md"; then ok "a contract path outside vault/ui fails closed"; else bad "a contract path outside vault/ui fails closed" "exit $status: $out"; fi
 lines_before=$(wc -l < "$urepo/.git/tbv/approvals.jsonl")
 status=0; out=$(cd "$urepo" && CLAUDECODE=1 "$APPROVE_UI" vault/ui/notes/contract.md 2>&1) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell"; then ok "approve-ui.sh refuses inside an agent's shell"; else bad "approve-ui.sh refuses inside an agent's shell" "exit $status: $out"; fi
-status=0; out=$(cd "$urepo" && echo "APPROVE UI notes" | env -u CLAUDECODE "$APPROVE_UI" vault/ui/notes/contract.md 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell"; then ok "tbv approve refuses inside an agent's shell"; else bad "tbv approve refuses inside an agent's shell" "exit $status: $out"; fi
+status=0; out=$(cd "$urepo" && env -u CLAUDECODE TBV_AGENT=1 "$APPROVE_UI" vault/ui/notes/contract.md 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "TBV_AGENT is set"; then ok "tbv approve refuses when TBV_AGENT marks a bring-your-own agent's shell"; else bad "tbv approve refuses when TBV_AGENT marks a bring-your-own agent's shell" "exit $status: $out"; fi
+status=0; out=$(cd "$urepo" && echo y | env -u CLAUDECODE "$APPROVE_UI" vault/ui/notes/contract.md 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -qE "$refusal_ok" && [ "$(wc -l < "$urepo/.git/tbv/approvals.jsonl")" -eq "$lines_before" ]; then
-  ok "approve-ui.sh refuses piped input and writes nothing"
+  ok "tbv approve refuses piped input and writes nothing"
 else
-  bad "approve-ui.sh refuses piped input and writes nothing" "exit $status: $out"
+  bad "tbv approve refuses piped input and writes nothing" "exit $status: $out"
 fi
 rm -rf "$urepo"
 
@@ -2210,7 +2212,7 @@ rm -rf "$repo"
 
 echo "== risk-gate.sh — deterministic scoring, class boundaries and overrides =="
 RISK_GATE="$ROOT/scripts/risk-gate.sh"
-APPROVE="$ROOT/scripts/approve-risk.sh"
+APPROVE="$ROOT/scripts/approve.sh"
 dims() { jq -cn --argjson a "$1" --argjson b "$2" --argjson c "$3" --argjson d "$4" --argjson e "$5" \
   '{blast_radius: $a, reversibility: $b, security: $c, complexity: $d, uncertainty: $e}'; }
 risk_slice() {
@@ -2357,8 +2359,62 @@ expect_block "a high-risk builder can't drop to the economy tier under any tool'
 expect_allow "a high-risk builder may name the session model explicitly" spawn_in "$repo" "$(brief S002 high)" inherit
 expect_allow "a low-risk builder may run on sonnet" spawn_in "$repo" "$(brief S001 low)" sonnet
 status=0; out=$(rg "$repo" check S003 build) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "approve-risk.sh authorize S003"; then ok "a critical slice stops before building, naming the authorization"; else bad "a critical slice stops before building, naming the authorization" "$out"; fi
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "tbv approve S003"; then ok "a critical slice stops before building, naming the authorization"; else bad "a critical slice stops before building, naming the authorization" "$out"; fi
 expect_block "a critical builder can't spawn without a human authorization" spawn_in "$repo" "$(brief S003 critical)"
+chatfake=$(mktemp -d); ln -s "$(command -v bash)" "$chatfake/claude"
+chat() {
+  local dir="$1" prompt="$2" ep="${3:-cli}" flags=()
+  [ -z "${4:-}" ] || flags=("$4")
+  jq -n --arg p "$prompt" --arg c "$dir" '{hook_event_name: "UserPromptSubmit", prompt: $p, cwd: $c}' \
+    | env -u CLAUDE_CODE_REMOTE CLAUDE_CODE_ENTRYPOINT="$ep" "$chatfake/claude" "${flags[@]}" -c "\"\$0\"; exit \$?" "$ROOT/scripts/approve-chat.sh"
+}
+out=$(chat "$repo" "please review the plan")
+if [ -z "$out" ]; then ok "the chat hook lets an ordinary message through untouched"; else bad "the chat hook lets an ordinary message through untouched" "$out"; fi
+out=$(chat "$repo" "tbv approve")
+if [ "$(jq -r .decision <<<"$out")" = block ] && jq -r .reason <<<"$out" | grep -q "S003 · authorize (critical)"; then
+  ok "tbv approve in chat lists what waits on the human and never reaches the model"
+else
+  bad "tbv approve in chat lists what waits on the human and never reaches the model" "$out"
+fi
+out=$(chat "$repo" "tbv approve S003" | jq -r .reason)
+code=$(printf '%s\n' "$out" | sed -n 's/^To approve, send:  tbv approve S003 \([0-9a-f]*\)$/\1/p')
+if [ -n "$code" ] && echo "$out" | grep -q -- "--- change brief ---" && echo "$out" | grep -q "the shopper can delete a saved cart"; then
+  ok "tbv approve <ID> in chat shows the change brief and a code bound to it"
+else
+  bad "tbv approve <ID> in chat shows the change brief and a code bound to it" "$out"
+fi
+lines_before=$(wc -l < "$repo/.git/tbv/approvals.jsonl" 2>/dev/null || echo 0)
+out=$(chat "$repo" "tbv approve S003 abc123" | jq -r .reason)
+if echo "$out" | grep -q "does not match" && [ "$(wc -l < "$repo/.git/tbv/approvals.jsonl" 2>/dev/null || echo 0)" -eq "$lines_before" ]; then
+  ok "a chat approval with the wrong code records nothing"
+else
+  bad "a chat approval with the wrong code records nothing" "$out"
+fi
+out=$(chat "$repo" "tbv approve S003 $code" sdk-ts | jq -r .reason)
+if echo "$out" | grep -q "only in an interactive Claude Code session" && [ "$(wc -l < "$repo/.git/tbv/approvals.jsonl" 2>/dev/null || echo 0)" -eq "$lines_before" ]; then
+  ok "chat approval is refused outside an interactive session (SDK entrypoint)"
+else
+  bad "chat approval is refused outside an interactive session (SDK entrypoint)" "$out"
+fi
+out=$(chat "$repo" "tbv approve S003 $code" cli -p | jq -r .reason)
+if echo "$out" | grep -q "only in an interactive Claude Code session"; then
+  ok "chat approval is refused under claude -p"
+else
+  bad "chat approval is refused under claude -p" "$out"
+fi
+out=$(chat "$repo" "tbv approve S003 $code" | jq -r .reason)
+if echo "$out" | grep -q "recorded: authorize approve for S003" \
+   && tail -1 "$repo/.git/tbv/approvals.jsonl" | jq -e '.kind == "authorize" and .decision == "approve" and .via == "chat"' >/dev/null \
+   && rg "$repo" check S003 build | grep -q "^RISK: PASS build S003"; then
+  ok "tbv approve <ID> <code> in chat records the authorization"
+else
+  bad "tbv approve <ID> <code> in chat records the authorization" "$out"
+fi
+out=$(chat "$repo" "tbv reject S003" | jq -r .reason)
+if echo "$out" | grep -q "with the code shown"; then ok "tbv reject in chat needs the code"; else bad "tbv reject in chat needs the code" "$out"; fi
+expect_block "the Director can't run the chat approval hook itself" guard_in "$repo" "echo '{}' | \$HOME/.tbv/scripts/approve-chat.sh"
+expect_block "the Director can't type tbv reject into a shell" guard_in "$repo" "\$HOME/.tbv/scripts/tbv reject S003 abc123"
+rm -rf "$chatfake"
 seed_approval "$repo" S003 authorize deny "$(hash_in "$repo" S003)"
 status=0; out=$(rg "$repo" check S003 build) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "denied by human@test"; then ok "a denied authorization keeps a critical slice stopped"; else bad "a denied authorization keeps a critical slice stopped" "$out"; fi
@@ -2404,7 +2460,7 @@ lg "$repo" S002 gate PASS --patch-id "$P2"
 lg "$repo" S002 reviewer APPROVED --patch-id "$P2" --evidence type-check-only
 status=0; out=$(rg "$repo" check S002 merge) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "verified: reviewer evidence is type-check-only" && echo "$out" | grep -q "auditor: no auditor verdict" \
-   && echo "$out" | grep -q "human-approval: a human runs approve-risk.sh merge S002" && echo "$out" | grep -q "^CONTROLS: high requires"; then
+   && echo "$out" | grep -q "human-approval: a human runs ~/.tbv/scripts/tbv approve S002" && echo "$out" | grep -q "^CONTROLS: high requires"; then
   ok "a high slice lists every missing control: verification, auditor, human approval"
 else
   bad "a high slice lists every missing control: verification, auditor, human approval" "$out"
@@ -2495,7 +2551,7 @@ jq '(.slices[] | select(.id == "S005") | .risk) |= (.hazards = [] | .ruled_out =
 rg "$repo" assess S005 >/dev/null
 out=$(rg "$repo" check S005 build)
 if echo "$out" | grep -q "^RISK: PASS build S005 class=elevated" && echo "$out" | grep -q "reassessed down from elevated to low" \
-   && echo "$out" | grep -q "approve-risk.sh downgrade S005"; then
+   && echo "$out" | grep -q "tbv approve S005"; then
   ok "a reassessment can't lower the controls without a human: the highest recorded class still applies"
 else
   bad "a reassessment can't lower the controls without a human: the highest recorded class still applies" "$out"
@@ -2530,9 +2586,12 @@ expect_block "the Director can't Edit the approvals ledger"    guard_file Edit '
 expect_block "a subagent can't Write the approvals ledger"     guard_file Write '.git/tbv/approvals.jsonl' builder
 expect_allow "anyone may read the approvals ledger"            guard_file Read '.git/tbv/approvals.jsonl'
 expect_block "the Director can't append to the ledger in shell" guard_in "$repo" 'echo "{}" >> .git/tbv/approvals.jsonl'
-expect_block "the Director can't run approve-risk.sh"          guard_in "$repo" 'scripts/approve-risk.sh merge S001'
-expect_block "the Director can't fake a pty for approve-risk.sh" guard_in "$repo" 'script -qc "approve-risk.sh merge S001" /dev/null'
-expect_block "the Director can't run approve-ui.sh"            guard_in "$repo" 'scripts/approve-ui.sh vault/ui/cart/contract.md'
+expect_block "the Director can't run approve.sh"               guard_in "$repo" 'scripts/approve.sh S001'
+expect_block "the Director can't run tbv approve"              guard_in "$repo" "\$HOME/.tbv/scripts/tbv approve S001"
+expect_block "the Director can't run tbv approve after a cd"   guard_in "$repo" 'cd /tmp;tbv approve'
+expect_block "the Director can't fake a pty for tbv approve"   guard_in "$repo" 'script -qc "tbv approve S001" /dev/null'
+expect_block "the Director can't run tbv approve on a UI"      guard_in "$repo" 'bash ~/.tbv/scripts/tbv "approve" vault/ui/cart/contract.md'
+expect_allow "the Director runs tbv version"                   guard_in "$repo" "\$HOME/.tbv/scripts/tbv version"
 expect_allow "the Director may run the read-only ui-approval.sh check" guard_in "$repo" 'scripts/ui-approval.sh check vault/ui/cart/contract.md'
 expect_block "the Director can't re-snapshot human-only files" guard_in "$repo" 'scripts/vault-guard.sh --human-snapshot'
 expect_block "the Director can't overwrite the policy in shell" guard_in "$repo" 'printf x > vault/risk-policy.json'
@@ -2563,7 +2622,7 @@ rm -rf "$repo/gl"
 expect_block "a glob doesn't hide the ledger from shell"           guard_in "$repo" 'echo x >> .git/tb*/approvals?jsonl'
 expect_block "a cd into .git doesn't hide the ledger"              guard_in "$repo" 'cd .git && cd tb* && tee -a app*'
 expect_block "the snapshot store is human-only in shell"           guard_in "$repo" 'cp forged .git/skeletoncrew-vault-guard/x'
-expect_block "a glob doesn't hide approve-risk.sh"                 guard_in "$repo" "$ROOT/scripts/approve-r*.sh merge S001"
+expect_block "a glob doesn't hide approve.sh"                      guard_in "$repo" "$ROOT/scripts/appro*.sh S001"
 expect_block "an agent can't unset CLAUDECODE"                     guard_in "$repo" 'unset CLAUDECODE; true'
 expect_block "an agent can't scrub its environment"                guard_in "$repo" 'env -i PATH=/usr/bin bash run.sh'
 expect_block "an agent can't open a pty from python"               guard_in "$repo" 'python3 -c "import pty; pty.spawn([\"sh\"])"'
@@ -2576,28 +2635,28 @@ expect_block "a subagent can't run risk-gate.sh"                guard_in "$repo"
 expect_allow "a subagent may read risk-gate.sh"                 guard_in "$repo" 'grep -n scope scripts/risk-gate.sh' builder
 expect_allow "the Director runs risk-gate.sh"                   guard_in "$repo" 'scripts/risk-gate.sh assess S001'
 nrepo=$(make_repo); rm -rf "$nrepo/vault"
-expect_allow "outside a vault project, editing the risk-gate scripts is ordinary work" guard_in "$nrepo" 'shellcheck scripts/vault-guard.sh scripts/approve-risk.sh'
+expect_allow "outside a vault project, editing the risk-gate scripts is ordinary work" guard_in "$nrepo" 'shellcheck scripts/vault-guard.sh scripts/approve.sh'
 expect_allow "outside a vault project, a subagent may run risk-gate.sh's tests" guard_in "$nrepo" 'bash -n scripts/risk-gate.sh' builder
 rm -rf "$nrepo"
-status=0; out=$(cd "$repo" && CLAUDECODE=1 "$APPROVE" merge S002 2>&1) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell"; then ok "approve-risk.sh refuses inside an agent's shell"; else bad "approve-risk.sh refuses inside an agent's shell" "exit $status: $out"; fi
+status=0; out=$(cd "$repo" && CLAUDECODE=1 "$APPROVE" S002 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell"; then ok "tbv approve refuses inside an agent's shell"; else bad "tbv approve refuses inside an agent's shell" "exit $status: $out"; fi
 fake=$(mktemp -d); ln -s "$(command -v bash)" "$fake/claude"
 lines_before=$(wc -l < "$repo/.git/tbv/approvals.jsonl")
 ancestor_refusal="agent's shell"
 ps -o comm= -p $$ >/dev/null 2>&1 || ancestor_refusal="agent's shell|interactive terminal"
-status=0; out=$(cd "$repo" && env -u CLAUDECODE "$fake/claude" -c "\"\$0\" merge S002; exit \$?" "$APPROVE" 2>&1) || status=$?
+status=0; out=$(cd "$repo" && env -u CLAUDECODE "$fake/claude" -c "\"\$0\" S002; exit \$?" "$APPROVE" 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -qE "$ancestor_refusal" && [ "$(wc -l < "$repo/.git/tbv/approvals.jsonl")" -eq "$lines_before" ]; then
-  ok "approve-risk.sh refuses under a Claude Code process even with CLAUDECODE unset"
+  ok "tbv approve refuses under a Claude Code process even with CLAUDECODE unset"
 else
-  bad "approve-risk.sh refuses under a Claude Code process even with CLAUDECODE unset" "exit $status: $out"
+  bad "tbv approve refuses under a Claude Code process even with CLAUDECODE unset" "exit $status: $out"
 fi
 rm -rf "$fake"
 lines_before=$(wc -l < "$repo/.git/tbv/approvals.jsonl")
-status=0; out=$(cd "$repo" && echo S002 | env -u CLAUDECODE "$APPROVE" merge S002 2>&1) || status=$?
+status=0; out=$(cd "$repo" && echo y | env -u CLAUDECODE "$APPROVE" S002 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -qE "$refusal_ok" && [ "$(wc -l < "$repo/.git/tbv/approvals.jsonl")" -eq "$lines_before" ]; then
-  ok "approve-risk.sh refuses piped input and writes nothing"
+  ok "tbv approve refuses piped input and writes nothing"
 else
-  bad "approve-risk.sh refuses piped input and writes nothing" "exit $status: $out"
+  bad "tbv approve refuses piped input and writes nothing" "exit $status: $out"
 fi
 pty_run() {
   python3 -c '
@@ -2607,7 +2666,7 @@ pid, fd = os.forkpty()
 if pid == 0:
     os.execvp(sys.argv[2], sys.argv[2:])
 out = b""
-sent = False
+sent = 0
 while True:
     r, _, _ = select.select([fd], [], [], 30)
     if not r:
@@ -2619,9 +2678,9 @@ while True:
     if not data:
         break
     out += data
-    if not sent and b"Type \"" in out:
+    if out.count(b"[y/n/") > sent:
         os.write(fd, answer)
-        sent = True
+        sent += 1
 _, status = os.waitpid(pid, 0)
 sys.stdout.write(out.decode(errors="replace"))
 sys.exit(os.WEXITSTATUS(status))
@@ -2629,14 +2688,25 @@ sys.exit(os.WEXITSTATUS(status))
 }
 if ! under_claude && command -v python3 >/dev/null 2>&1 && python3 -c 'import os, pty; os.forkpty' >/dev/null 2>&1; then
   printf '# P\n## Gate\n- gate.test: true\n- gate.mutation: echo no-mutants\n' > "$repo/vault/project.md"
-  status=0; out=$(cd "$repo" && pty_run "nope" env -u CLAUDECODE "$APPROVE" merge S002 2>&1) || status=$?
-  if [ "$status" -eq 1 ] && tail -1 "$repo/.git/tbv/approvals.jsonl" | jq -e '.decision == "deny" and .approver == "test@test"' >/dev/null \
-     && ! rg "$repo" check S002 merge >/dev/null; then
-    ok "a human at a real terminal who types anything else records a denial"
+  mkdir -p "$repo/vault/ui/demo" && printf '# Demo\n' > "$repo/vault/ui/demo/contract.md"
+  lines_before=$(wc -l < "$repo/.git/tbv/approvals.jsonl")
+  status=0; out=$(cd "$repo" && pty_run "s" env -u CLAUDECODE TBV_DIFF_PAGER=cat "$ROOT/scripts/tbv" approve 2>&1) || status=$?
+  if [ "$status" -eq 0 ] && echo "$out" | grep -q "=== UI demo" && ! echo "$out" | grep -q "=== S002 · merge ===" \
+     && echo "$out" | grep -q "skipped" && [ "$(wc -l < "$repo/.git/tbv/approvals.jsonl")" -eq "$lines_before" ]; then
+    ok "tbv approve with no argument lists what waits on a human, leaves out an already-denied merge, and skipping records nothing"
   else
-    bad "a human at a real terminal who types anything else records a denial" "exit $status: $(echo "$out" | tail -3)"
+    bad "tbv approve with no argument lists what waits on a human, leaves out an already-denied merge, and skipping records nothing" "exit $status: $(echo "$out" | tail -5)"
   fi
-  status=0; out=$(cd "$repo" && pty_run "S002" env -u CLAUDECODE "$APPROVE" merge S002 2>&1) || status=$?
+  rm -rf "$repo/vault/ui"
+  status=0; out=$(cd "$repo" && pty_run "n" env -u CLAUDECODE TBV_DIFF_PAGER=cat "$APPROVE" S002 2>&1) || status=$?
+  if [ "$status" -eq 1 ] && tail -1 "$repo/.git/tbv/approvals.jsonl" | jq -e '.decision == "deny" and .approver == "test@test"' >/dev/null \
+     && echo "$out" | grep -q -- "--- change brief ---" && echo "$out" | grep -q "^S002: " && echo "$out" | grep -q "diff --git" \
+     && ! rg "$repo" check S002 merge >/dev/null; then
+    ok "a human at a real terminal sees the change brief and full diff, and n records a rejection"
+  else
+    bad "a human at a real terminal sees the change brief and full diff, and n records a rejection" "exit $status: $(echo "$out" | tail -3)"
+  fi
+  status=0; out=$(cd "$repo" && pty_run "y" env -u CLAUDECODE TBV_DIFF_PAGER=cat "$APPROVE" S002 2>&1) || status=$?
   if [ "$status" -eq 0 ] && tail -1 "$repo/.git/tbv/approvals.jsonl" | jq -e --arg p "$P2" '.decision == "approve" and .kind == "merge" and .patch_id == $p' >/dev/null \
      && rg "$repo" check S002 merge | grep -q "^RISK: PASS merge S002"; then
     ok "a human at a real terminal approves the merge, bound to its patch_id"
@@ -2644,7 +2714,7 @@ if ! under_claude && command -v python3 >/dev/null 2>&1 && python3 -c 'import os
     bad "a human at a real terminal approves the merge, bound to its patch_id" "exit $status: $(echo "$out" | tail -3)"
   fi
 else
-  echo "  SKIP  approve-risk.sh pty tests (no python3 pty on this platform, or run under Claude Code, which approve-risk.sh refuses)"
+  echo "  SKIP  tbv approve pty tests (no python3 pty on this platform, or run under Claude Code, which tbv approve refuses)"
 fi
 rm -rf "$repo"
 
@@ -2690,9 +2760,9 @@ echo '{"slice":"S003","decision":"approve","human":true}' >> "$repo/.git/tbv/app
 (cd "$repo" && "$VAULT_GUARD" --human-snapshot </dev/null)
 status=0; vg "$repo" PostToolUse builder >/dev/null || status=$?
 if [ "$status" -eq 0 ] && grep -q '"human":true' "$repo/.git/tbv/approvals.jsonl"; then
-  ok "an approve-risk.sh write mid-call survives (it re-snapshots the ledger)"
+  ok "a tbv approve write mid-call survives (it re-snapshots the ledger)"
 else
-  bad "an approve-risk.sh write mid-call survives (it re-snapshots the ledger)" "exit $status"
+  bad "a tbv approve write mid-call survives (it re-snapshots the ledger)" "exit $status"
 fi
 git -C "$repo" worktree add -q "$repo/.worktrees/S009" -b slice/S009
 echo '{}' > "$repo/.worktrees/S009/vault/risk-policy.json"
@@ -2925,7 +2995,7 @@ fi
 P2=$(pid_of "$drepo" D002)
 lg "$drepo" D002 auditor CLEARED --patch-id "$P2"
 status=0; out=$(rg "$drepo" check D002 merge) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "human-approval: a human runs approve-risk.sh merge D002"; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "human-approval: a human runs ~/.tbv/scripts/tbv approve D002"; then
   ok "a diff-lifted slice waits for the human merge approval its new class requires"
 else
   bad "a diff-lifted slice waits for the human merge approval its new class requires" "$out"
@@ -3104,11 +3174,11 @@ fi
 if grep -q 'PRESERVED line' "$ROOT/agents/reviewer.md" && grep -q 'risk.scope.files' "$ROOT/agents/reviewer.md"; then ok "reviewer checks scope and preserved behavior"; else bad "reviewer checks scope and preserved behavior" "missing"; fi
 if grep -q 'Never propose loosening' "$ROOT/agents/retro.md" && grep -q 'risk-gate.sh calibrate' "$ROOT/skills/learning-loop/SKILL.md"; then ok "retro reads calibration and never loosens thresholds"; else bad "retro reads calibration and never loosens thresholds" "missing"; fi
 if grep -q '"risk":' "$ROOT/skills/slice-planning/SKILL.md" && grep -q '^RISK: ' "$ROOT/skills/brief-contract/SKILL.md" && grep -q 'risk' "$ROOT/agents/planner.md"; then ok "planner, slice shape and builder brief carry the risk assessment"; else bad "planner, slice shape and builder brief carry the risk assessment" "missing"; fi
-for f in "$ROOT/scripts/risk-gate.sh" "$ROOT/scripts/approve-risk.sh" "$ROOT/scripts/approve-ui.sh" "$ROOT/scripts/ui-approval.sh"; do
+for f in "$ROOT/scripts/risk-gate.sh" "$ROOT/scripts/approve.sh" "$ROOT/scripts/tbv" "$ROOT/scripts/ui-approval.sh"; do
   if [ -x "$f" ]; then ok "$(basename "$f") is executable"; else bad "$(basename "$f") is executable" "mode"; fi
 done
 gen=$(mktemp -d); "$GENERATE" copilot "$gen" >/dev/null
-if grep -q 'risk-gate.sh check <ID> merge' "$gen/orchestrator.agent.md" && grep -q 'never run them' "$gen/orchestrator.agent.md" && grep -q 'approve-ui.sh' "$gen/orchestrator.agent.md"; then ok "the Copilot orchestrator runs the risk gate and never approves"; else bad "the Copilot orchestrator runs the risk gate and never approves" "missing"; fi
+if grep -q 'risk-gate.sh check <ID> merge' "$gen/orchestrator.agent.md" && grep -q 'never run it' "$gen/orchestrator.agent.md" && grep -q 'tbv approve' "$gen/orchestrator.agent.md"; then ok "the Copilot orchestrator runs the risk gate and never approves"; else bad "the Copilot orchestrator runs the risk gate and never approves" "missing"; fi
 rm -rf "$gen"
 
 echo "== validate-manifests.sh — imported skills carry their LICENSE =="
@@ -3502,11 +3572,13 @@ case "$(uname -s)" in
       bad "each old script path under .claude/scripts links to the new copy, so a project's old gate lines still run" "$(find "$home/.claude/scripts" -maxdepth 1 | head -5)"
     fi ;;
 esac
-if [ "$(jq -r '.hooks.PreToolUse[0].command' "$home/.copilot/hooks/tbv.json" | tr -d '\r')" = "$home/.tbv/scripts/guard.sh" ] && ls "$home"/.copilot/hooks/tbv.json.bak-* >/dev/null 2>&1 \
-   && [ "$(jq -r '.hooks.preToolUse[0].command' "$home/.cursor/hooks.json" | tr -d '\r')" = "$home/.tbv/scripts/guard.sh" ] && ls "$home"/.cursor/hooks.json.bak-* >/dev/null 2>&1; then
+hook_scripts="$home/.tbv/scripts"
+command -v cygpath >/dev/null 2>&1 && hook_scripts=$(cygpath -m "$hook_scripts")
+if [ "$(jq -r '.hooks.PreToolUse[0].command' "$home/.copilot/hooks/tbv.json" | tr -d '\r')" = "$hook_scripts/guard.sh" ] && ls "$home"/.copilot/hooks/tbv.json.bak-* >/dev/null 2>&1 \
+   && [ "$(jq -r '.hooks.preToolUse[0].command' "$home/.cursor/hooks.json" | tr -d '\r')" = "$hook_scripts/guard.sh" ] && ls "$home"/.cursor/hooks.json.bak-* >/dev/null 2>&1; then
   ok "Copilot and Cursor hook files that only ran the old scripts are replaced, with the old file kept beside them"
 else
-  bad "Copilot and Cursor hook files that only ran the old scripts are replaced, with the old file kept beside them" "$(ls "$home/.copilot/hooks" "$home/.cursor")"
+  bad "Copilot and Cursor hook files that only ran the old scripts are replaced, with the old file kept beside them" "copilot=$(jq -r '.hooks.PreToolUse[0].command' "$home/.copilot/hooks/tbv.json") want=$hook_scripts/guard.sh cursor=$(jq -r '.hooks.preToolUse[0].command' "$home/.cursor/hooks.json") want=$hook_scripts/guard.sh"
 fi
 before=$(jq -cS . "$s")
 out=$(HOME="$home" TBV_OFFLINE=1 TBV_TOOLS=claude,copilot,cursor "$INSTALL" 2>&1)
@@ -3605,11 +3677,11 @@ if [ "$status" -eq 2 ]; then ok "the Copilot CLI's view tool can't read .env"; e
 expect_block "an agent can't unset CURSOR_AGENT to pass for a human" guard_in "$repo" 'unset CURSOR_AGENT; true'
 rm -rf "$repo"
 for marker in CURSOR_AGENT COPILOT_AGENT TBV_AGENT; do
-  status=0; out=$(env -u CLAUDECODE "$marker=1" "$ROOT/scripts/approve-risk.sh" merge S001 2>&1) || status=$?
-  if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell ($marker is set)"; then ok "approve-risk.sh refuses when $marker is set"; else bad "approve-risk.sh refuses when $marker is set" "exit $status: $out"; fi
+  status=0; out=$(env -u CLAUDECODE "$marker=1" "$ROOT/scripts/approve.sh" S001 2>&1) || status=$?
+  if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell ($marker is set)"; then ok "tbv approve refuses when $marker is set"; else bad "tbv approve refuses when $marker is set" "exit $status: $out"; fi
 done
-status=0; out=$(env -u CLAUDECODE CURSOR_AGENT=1 "$ROOT/scripts/approve-ui.sh" vault/ui/x/contract.md 2>&1) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell (CURSOR_AGENT is set)"; then ok "approve-ui.sh refuses inside a Cursor agent's shell"; else bad "approve-ui.sh refuses inside a Cursor agent's shell" "exit $status: $out"; fi
+status=0; out=$(env -u CLAUDECODE CURSOR_AGENT=1 "$ROOT/scripts/tbv" approve vault/ui/x/contract.md 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell (CURSOR_AGENT is set)"; then ok "tbv approve refuses inside a Cursor agent's shell"; else bad "tbv approve refuses inside a Cursor agent's shell" "exit $status: $out"; fi
 
 echo "== codebase map wiring =="
 if grep -q 'codebase-graph.py impact --base main' "$ROOT/skills/blast-radius/SKILL.md"; then ok "blast-radius starts from the impact block"; else bad "blast-radius starts from the impact block" "missing"; fi

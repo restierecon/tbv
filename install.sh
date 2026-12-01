@@ -47,6 +47,8 @@ cp "$SRC/PROTOCOL.md" "$DEST/PROTOCOL.md"
 rm -f "$DEST"/agents/*.md
 cp "$SRC"/agents/*.md "$DEST/agents/"
 cp "$SRC"/scripts/*.sh "$SRC"/scripts/*.py "$SRC"/scripts/*.html "$SRC"/scripts/tbv "$DEST/scripts/"
+rm -f "$DEST/scripts/approve-risk.sh" "$DEST/scripts/approve-ui.sh"
+for f in approve-risk.sh approve-ui.sh; do if [ -L "$CLAUDE/scripts/$f" ]; then rm -f "$CLAUDE/scripts/$f"; fi; done
 rm -rf "$DEST/scripts/codemap"
 cp -R "$SRC/scripts/codemap" "$DEST/scripts/codemap"
 rm -rf "$DEST/scripts/codemap/__pycache__"

@@ -30,8 +30,8 @@ def autonomy: {
   "low": "autonomous: gate and reviewer",
   "moderate": "autonomous with verification: reviewer evidence must reach unit-test-verified",
   "elevated": "reviewer-gated with deeper tests (gate.mutation or live-verified, else a human approves the merge); builder on the session model",
-  "high": "a human approves the merge (approve-risk.sh merge) after reviewer and auditor",
-  "critical": "stopped: a human authorizes before any build (approve-risk.sh authorize) and approves the merge"};
+  "high": "a human approves the merge (tbv approve) after reviewer and auditor",
+  "critical": "stopped: a human authorizes before any build (tbv approve) and approves the merge"};
 def nonempty: type == "string" and test("\\S");
 def placeholder: test("^\\s*(none|n/?a|tbd|todo|unknown|-|\\?)?\\s*$"; "i");
 def strlist: type == "array" and all(.[]; nonempty);
@@ -374,7 +374,7 @@ evaluate_controls() {
         if last_ev("reviewer").evidence == "live-verified" then "OK deep-tests live-verified"
         elif .mutation then "OK deep-tests gate.mutation in the full gate"
         elif last_appr("merge").decision == "approve" then "OK deep-tests waived by the human merge approval"
-        else "MISSING deep-tests: configure gate.mutation, reach live-verified, or a human approves the merge (approve-risk.sh merge \($id))" end
+        else "MISSING deep-tests: configure gate.mutation, reach live-verified, or a human approves the merge (~/.tbv/scripts/tbv approve \($id))" end
       elif $c == "auditor" then
         (last_ev("auditor") as $a
          | if $a == null then "MISSING auditor: no auditor verdict logged at patch_id \($p)"
@@ -383,12 +383,12 @@ evaluate_controls() {
       elif $c == "full-model" then "OK full-model (enforced when the builder spawns)"
       elif $c == "human-approval" then
         (last_appr("merge") as $a
-         | if $a == null then "MISSING human-approval: a human runs approve-risk.sh merge \($id) in their own terminal"
+         | if $a == null then "MISSING human-approval: a human runs ~/.tbv/scripts/tbv approve \($id) in their own terminal"
            elif $a.decision == "approve" then "OK human-approval by \($a.approver) at \($a.ts)"
            else "MISSING human-approval: denied by \($a.approver) at \($a.ts)" end)
       elif $c == "authorization" then
         (last_appr("authorize") as $a
-         | if $a == null then "MISSING authorization: critical — a human runs approve-risk.sh authorize \($id) in their own terminal"
+         | if $a == null then "MISSING authorization: critical — a human runs ~/.tbv/scripts/tbv approve \($id) in their own terminal"
            elif $a.decision == "approve" then "OK authorization by \($a.approver) at \($a.ts)"
            else "MISSING authorization: denied by \($a.approver) at \($a.ts)" end)
       else "MISSING \($c): unknown control" end' -r
@@ -450,7 +450,7 @@ cmd_check() {
     downgrade=$(jq -r --arg h "$hash" '[.[] | select(.kind == "downgrade" and .hash == $h)] | last | .decision // ""' <<<"$ledger_json")
     if [ "$downgrade" != "approve" ]; then
       eclass="$max_recorded"
-      echo "NOTE: $id was reassessed down from $max_recorded to $class — its controls stay at $max_recorded until a human runs approve-risk.sh downgrade $id"
+      echo "NOTE: $id was reassessed down from $max_recorded to $class — its controls stay at $max_recorded until a human runs ~/.tbv/scripts/tbv approve $id"
     fi
   fi
   local found lift contract
@@ -552,7 +552,7 @@ cmd_pending() {
     class=$(assessment_of "$slice" | jq -r .class)
     if [ "$class" = critical ]; then
       auth=$(ledger_of "$id" | jq -r --arg h "$hash" '[.[] | select(.kind == "authorize" and .hash == $h)] | last | .decision // ""')
-      [ "$auth" = approve ] || echo "$id · critical — waiting on a human: approve-risk.sh authorize $id (in your own terminal)"
+      [ "$auth" = approve ] || echo "$id · critical — waiting on a human: ~/.tbv/scripts/tbv approve $id (in your own terminal)"
     fi
   done | head -12
 }

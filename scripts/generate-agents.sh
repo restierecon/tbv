@@ -152,8 +152,8 @@ carries a risk assessment: adopt an approved plan with ~/.tbv/scripts/adopt-plan
 (it runs risk-gate.sh assess on each slice), and merge with
 ~/.tbv/scripts/land-slice.sh <ID> (it runs risk-gate.sh check <ID> merge first); follow
 ~/.tbv/skills/risk-gate/SKILL.md for the controls each class needs. Human approvals
-come only from approve-risk.sh and approve-ui.sh run by a human in their own terminal;
-never run them or write their ledger. Record each gate verdict yourself with
+come only from ~/.tbv/scripts/tbv approve run by a human in their own terminal;
+never run it or write their ledger. Record each gate verdict yourself with
 ~/.tbv/scripts/record-gate.sh <ID> <gate> <verdict> (task-tree.json, log.jsonl and a
 commit in one call; other log lines through ~/.tbv/scripts/log-event.sh); subagents
 report back as text only, never editing vault files directly.
