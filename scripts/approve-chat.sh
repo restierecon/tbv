@@ -13,8 +13,30 @@ case "${words[1]:-}" in approve|reject) ;; *) exit 0 ;; esac
 [ "${#words[@]}" -le 4 ] || exit 0
 [ "$(printf '%s\n' "$prompt" | wc -l | tr -d ' ')" -le 1 ] || exit 0
 
+dialect=claude
+if jq -e 'has("cursor_version")' <<<"$input" >/dev/null 2>&1; then
+  dialect=cursor
+elif jq -e 'has("timestamp")' <<<"$input" >/dev/null 2>&1; then
+  dialect=vscode
+fi
+
+once_per_prompt() {
+  local gen dir
+  gen=$(jq -r '.generation_id // ""' <<<"$input" 2>/dev/null)
+  case "$gen" in ''|*[!A-Za-z0-9._-]*) return 0 ;; esac
+  dir="${TMPDIR:-/tmp}/tbv-chat-$(id -u 2>/dev/null || echo u)"
+  mkdir -p "$dir" 2>/dev/null || return 0
+  find "$dir" -mindepth 1 -maxdepth 1 -mmin +1440 -exec rm -rf {} + 2>/dev/null
+  mkdir "$dir/$gen" 2>/dev/null
+}
+if [ "$dialect" = cursor ]; then once_per_prompt || exit 0; fi
+
 say() {
-  jq -n --arg r "$1" '{decision: "block", reason: $r}'
+  case "$dialect" in
+    cursor) jq -n --arg r "$1" '{continue: false, user_message: $r}' ;;
+    vscode) jq -n --arg r "$1" '{continue: false, stopReason: $r, decision: "block", reason: $r}' ;;
+    *) jq -n --arg r "$1" '{decision: "block", reason: $r}' ;;
+  esac
   exit 0
 }
 refuse() { say "tbv approve: $1"; }
@@ -22,13 +44,35 @@ refuse() { say "tbv approve: $1"; }
 verb="${words[1]}" target="${words[2]:-}" code="${words[3]:-}"
 terminal="~/.tbv/scripts/tbv approve${target:+ $target}"
 
-claude_ancestor_args() {
-  local pid="$PPID" n=0 comm
+host_kind() {
+  local comm="${1##*/}" args="$2"
+  case "$comm" in
+    claude|claude.exe) echo claude; return ;;
+    copilot|copilot.exe|cursor-agent|cursor-agent.exe|grok|grok.exe) echo cli; return ;;
+  esac
+  case "$args" in
+    *@github/copilot*|*cursor-agent*|*@anthropic-ai/claude-code*|*/claude-code/cli.js*) echo cli; return ;;
+  esac
+  case "$comm" in
+    Cursor|cursor|Cursor.exe|"Cursor Helper"*) echo cursor; return ;;
+    Code|code|Code.exe|code-insiders|"Code - Insiders"*|"Code Helper"*) echo vscode; return ;;
+  esac
+  case "$args" in
+    */Cursor.app/*) echo cursor; return ;;
+    *"/Visual Studio Code.app/"*|*"/Visual Studio Code - Insiders.app/"*) echo vscode; return ;;
+  esac
+}
+
+nearest_host() {
+  local pid="$PPID" n=0 comm args kind
   while [ "${pid:-0}" -gt 1 ] && [ "$n" -lt 64 ]; do
     comm=$(ps -o comm= -p "$pid" 2>/dev/null) || return 1
-    case "${comm##*/}" in
-      claude|claude.exe) ps -o args= -p "$pid" 2>/dev/null; return 0 ;;
-    esac
+    args=$(ps -o args= -p "$pid" 2>/dev/null)
+    kind=$(host_kind "$comm" "$args")
+    if [ -n "$kind" ]; then
+      printf '%s\n%s\n' "$kind" "$args"
+      return 0
+    fi
     pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ') || return 1
     n=$((n + 1))
   done
@@ -36,18 +80,32 @@ claude_ancestor_args() {
 }
 
 interactive_session() {
-  local allowed=" ${TBV_CHAT_ENTRYPOINTS:-cli claude-vscode} " args
-  case "$allowed" in *" ${CLAUDE_CODE_ENTRYPOINT:-none} "*) ;; *) return 1 ;; esac
-  [ -z "${CLAUDE_CODE_REMOTE:-}" ] || return 1
-  ps -o comm= -p $$ >/dev/null 2>&1 || return 0
-  args=$(claude_ancestor_args) || return 1
+  local found kind args
+  if [ "$dialect" = claude ]; then
+    local allowed=" ${TBV_CHAT_ENTRYPOINTS:-cli claude-vscode} "
+    case "$allowed" in *" ${CLAUDE_CODE_ENTRYPOINT:-none} "*) ;; *) return 1 ;; esac
+    [ -z "${CLAUDE_CODE_REMOTE:-}" ] || return 1
+  fi
+  if ! ps -o comm= -p $$ >/dev/null 2>&1; then
+    [ "$dialect" = claude ]
+    return
+  fi
+  found=$(nearest_host) || return 1
+  kind=$(printf '%s\n' "$found" | head -1)
+  args=$(printf '%s\n' "$found" | sed 1d)
+  case "$dialect" in
+    cursor) [ "$kind" = cursor ] && [ -z "${CURSOR_CODE_REMOTE:-}" ]; return ;;
+    vscode) [ "$kind" = vscode ]; return ;;
+  esac
+  [ "$kind" = claude ] || return 1
   case " $args " in *" -p "*|*" --print "*|*" --print="*|*" --output-format"*|*" --input-format"*|*" --sdk-url"*) return 1 ;; esac
   return 0
 }
 
-interactive_session || refuse "chat approval works only in an interactive Claude Code session you are typing into (not claude -p, the SDK, CI or a remote session), because only there is the message surely yours. Run $terminal in your own terminal instead."
+interactive_session || refuse "chat approval works only where the message is surely yours: an interactive Claude Code session (not claude -p, the SDK, CI or a remote session), or the chat of a local Cursor or VS Code window (not a CLI, a cloud agent or a remote window). Run $terminal in your own terminal instead."
 
-cwd=$(jq -r '.cwd // ""' <<<"$input" 2>/dev/null)
+cwd=$(jq -r '(.cwd // "") as $c | if $c == "" then (.workspace_roots[0]? // "") else $c end' <<<"$input" 2>/dev/null)
+[ -n "$cwd" ] || cwd="${CURSOR_PROJECT_DIR:-}"
 if [ -n "$cwd" ] && [ -d "$cwd" ]; then cd "$cwd" || exit 0; fi
 here="$(cd "$(dirname "$0")" && pwd)"
 . "$here/approve-lib.sh" || refuse "approve-lib.sh is missing next to this script; re-run install.sh"

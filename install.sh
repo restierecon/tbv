@@ -182,6 +182,7 @@ if want copilot; then
         version: 1,
         hooks: {
           SessionStart: [hook("session-start.sh")],
+          UserPromptSubmit: [hook("approve-chat.sh")],
           PreToolUse:   [hook("guard.sh"), hook("vault-guard.sh")],
           PostToolUse:  [hook("lint.sh"), hook("vault-guard.sh")],
           SubagentStop: [hook("vault-guard.sh")],
@@ -214,6 +215,7 @@ if want cursor; then
       version: 1,
       hooks: {
         sessionStart:         [{command: ($s + "/session-start.sh")}],
+        beforeSubmitPrompt:   [{command: ($s + "/approve-chat.sh")}],
         preToolUse:           [{command: ($s + "/guard.sh"), failClosed: true}, {command: ($s + "/vault-guard.sh")}],
         beforeShellExecution: [{command: ($s + "/guard.sh"), failClosed: true}],
         beforeReadFile:       [{command: ($s + "/guard.sh"), failClosed: true}],

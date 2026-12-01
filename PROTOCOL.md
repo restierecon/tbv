@@ -95,8 +95,8 @@ score. Load the risk-gate skill for the rubric, reassessment and approval steps.
   `scope` step fails a diff outside `risk.scope.files`. An unrecorded, changed or missing
   assessment fails closed.
 - Human approvals come only from `~/.tbv/scripts/tbv approve`, run by a human
-  in their own terminal or typed by them as a chat message in Claude Code (a hook
-  handles it before you see it). You cannot approve, and never try to: no agent may write
+  in their own terminal or typed by them as a chat message in Claude Code, Cursor or VS
+  Code (a hook handles it before you see it). You cannot approve, and never try to: no agent may write
   `.git/tbv/approvals.jsonl` or `vault/risk-policy.json`. Ask once via
   pending-review.md and continue with non-dependent slices.
 - Hazards are re-derived from the diff at merge: a path or added line that matches a
