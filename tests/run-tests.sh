@@ -2396,11 +2396,15 @@ if echo "$out" | grep -q "only in an interactive Claude Code session" && [ "$(wc
 else
   bad "chat approval is refused outside an interactive session (SDK entrypoint)" "$out"
 fi
-out=$(chat "$repo" "tbv approve S003 $code" cli -p | jq -r .reason)
-if echo "$out" | grep -q "only in an interactive Claude Code session"; then
-  ok "chat approval is refused under claude -p"
+if ps -o comm= -p $$ >/dev/null 2>&1; then
+  out=$(chat "$repo" "tbv approve S003 $code" cli -p | jq -r .reason)
+  if echo "$out" | grep -q "only in an interactive Claude Code session"; then
+    ok "chat approval is refused under claude -p"
+  else
+    bad "chat approval is refused under claude -p" "$out"
+  fi
 else
-  bad "chat approval is refused under claude -p" "$out"
+  echo "  SKIP  chat approval under claude -p (no ps -o here, as in Git Bash; the entrypoint check still applies)"
 fi
 out=$(chat "$repo" "tbv approve S003 $code" | jq -r .reason)
 if echo "$out" | grep -q "recorded: authorize approve for S003" \

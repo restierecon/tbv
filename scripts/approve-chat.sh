@@ -39,6 +39,7 @@ interactive_session() {
   local allowed=" ${TBV_CHAT_ENTRYPOINTS:-cli claude-vscode} " args
   case "$allowed" in *" ${CLAUDE_CODE_ENTRYPOINT:-none} "*) ;; *) return 1 ;; esac
   [ -z "${CLAUDE_CODE_REMOTE:-}" ] || return 1
+  ps -o comm= -p $$ >/dev/null 2>&1 || return 0
   args=$(claude_ancestor_args) || return 1
   case " $args " in *" -p "*|*" --print "*|*" --print="*|*" --output-format"*|*" --input-format"*|*" --sdk-url"*) return 1 ;; esac
   return 0
