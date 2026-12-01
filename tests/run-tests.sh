@@ -3578,7 +3578,7 @@ if [ "$(jq -r '.hooks.PreToolUse[0].command' "$home/.copilot/hooks/tbv.json" | t
    && [ "$(jq -r '.hooks.preToolUse[0].command' "$home/.cursor/hooks.json" | tr -d '\r')" = "$home/.tbv/scripts/guard.sh" ] && ls "$home"/.cursor/hooks.json.bak-* >/dev/null 2>&1; then
   ok "Copilot and Cursor hook files that only ran the old scripts are replaced, with the old file kept beside them"
 else
-  bad "Copilot and Cursor hook files that only ran the old scripts are replaced, with the old file kept beside them" "$(ls "$home/.copilot/hooks" "$home/.cursor")"
+  bad "Copilot and Cursor hook files that only ran the old scripts are replaced, with the old file kept beside them" "copilot=$(jq -r '.hooks.PreToolUse[0].command' "$home/.copilot/hooks/tbv.json") want=$copilot_scripts/guard.sh cursor=$(jq -r '.hooks.preToolUse[0].command' "$home/.cursor/hooks.json") want=$home/.tbv/scripts/guard.sh"
 fi
 before=$(jq -cS . "$s")
 out=$(HOME="$home" TBV_OFFLINE=1 TBV_TOOLS=claude,copilot,cursor "$INSTALL" 2>&1)
