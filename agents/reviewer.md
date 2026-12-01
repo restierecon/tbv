@@ -36,7 +36,9 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
    to a verdict, not a verdict:
    live-verified (only via `.claude/skills/verify-*/`: if the project has one,
    Read its verify-*/SKILL.md (+ features/) and follow it directly — you have no Skill
-   tool — to drive the slice's changed behavior: launch, doctor, drive, evidence, cleanup;
+   tool — to drive the slice's changed behavior: launch, doctor, drive, evidence, cleanup.
+   Use its shell route (curl, the CLI, tmux, its Playwright helper); browser tools are an
+   extra where you have them;
    no verify-* skill → this rung is unreachable, never claim it) · unit-test-verified (tests
    exercising each criterion ran green) · type-check-only (nothing behavioral ran) ·
    verifier-blocked (couldn't run a verifier — say why; verify skill's only driver is one
