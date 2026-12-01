@@ -101,7 +101,7 @@ snapshot_between_calls() {
     esac
   done
   [ ${#restored[@]} -eq 0 ] && return 0
-  echo "RESTORED: ${restored[*]} — the approvals ledger changed between tool calls without approve-risk.sh or approve-ui.sh (a background job?). Only those scripts, run by a human in their own terminal, may add to it. If a human edited it by hand, they run ~/.tbv/scripts/vault-guard.sh --human-snapshot in their own terminal." >&2
+  echo "RESTORED: ${restored[*]} — the approvals ledger changed between tool calls without tbv approve (a background job?). Only tbv approve, run by a human in their own terminal, may add to it. If a human edited it by hand, they run ~/.tbv/scripts/vault-guard.sh --human-snapshot in their own terminal." >&2
   return 1
 }
 
@@ -114,7 +114,7 @@ restore_human() {
     restored+=("$f")
   done
   [ ${#restored[@]} -eq 0 ] && return 0
-  echo "RESTORED: ${restored[*]} — human-only files changed during a tool call. Approvals come from approve-risk.sh and approve-ui.sh run by a human in their own terminal; the risk policy is edited by a human between tool calls." >&2
+  echo "RESTORED: ${restored[*]} — human-only files changed during a tool call. Approvals come from tbv approve run by a human in their own terminal; the risk policy is edited by a human between tool calls." >&2
   return 1
 }
 

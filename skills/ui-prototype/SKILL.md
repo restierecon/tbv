@@ -76,10 +76,10 @@ table and screenshot it at 375, 768 and 1280px (`vault/ui/<feature-slug>/<state>
 Approval is human-only, exactly like a risk approval: you can't give it, and nothing
 you write counts as it. The human runs, in their own terminal:
 
-    ~/.tbv/scripts/approve-ui.sh vault/ui/<feature-slug>/contract.md
+    ~/.tbv/scripts/tbv approve vault/ui/<feature-slug>/contract.md
 
 It refuses inside an agent's shell or without a TTY, shows the contract and every file
-in the folder, and records the typed decision in `.git/tbv/approvals.jsonl`,
+in the folder, and records your y/n decision in `.git/tbv/approvals.jsonl`,
 bound to a hash of the whole folder (contract, prototype, screenshots). guard.sh blocks
 any agent from running it or writing that ledger.
 - Before asking: everything is final, screenshots included. Any later change to any
@@ -104,5 +104,5 @@ unapproved, or changed since approval.
 ## After approval
 The approved contract is the spec. A builder that finds it can't be built as written
 stops with STATUS: SCOPE-EXPANSION naming the conflict; the Director takes it back
-to this skill — a new revision, a new `approve-ui.sh` — never a builder's improvisation. Any
+to this skill — a new revision, a new `tbv approve` — never a builder's improvisation. Any
 later UI requirement change does the same.

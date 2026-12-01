@@ -50,7 +50,7 @@ is where every human decision gets made: UX calls, one-way doors, schema choices
 anything touching money or deleting user data. Decisions with a load-bearing rationale
 become ADRs in vault/decisions/. Work that changes anything a user sees or clicks gets
 a UI contract and, for a new screen or flow, a clickable prototype that the human
-approves with `approve-ui.sh` (ui-prototype skill) — no slice designs UI on its own. Then
+approves with `tbv approve` (ui-prototype skill) — no slice designs UI on its own. Then
 dispatch `planner` with the grilled spec; it
 writes vault/plan-draft.json and returns a table. If it reports OPEN
 QUESTIONS, take them back to /grill — never plan around a gap. Run
@@ -94,8 +94,9 @@ score. Load the risk-gate skill for the rubric, reassessment and approval steps.
   `check <ID> merge` on any git command that lands `slice/<ID>` on main; gate.sh's
   `scope` step fails a diff outside `risk.scope.files`. An unrecorded, changed or missing
   assessment fails closed.
-- Human approvals come only from `approve-risk.sh` and `approve-ui.sh`, run by a human
-  in their own terminal. You cannot approve, and never try to: no agent may write
+- Human approvals come only from `~/.tbv/scripts/tbv approve`, run by a human
+  in their own terminal or typed by them as a chat message in Claude Code (a hook
+  handles it before you see it). You cannot approve, and never try to: no agent may write
   `.git/tbv/approvals.jsonl` or `vault/risk-policy.json`. Ask once via
   pending-review.md and continue with non-dependent slices.
 - Hazards are re-derived from the diff at merge: a path or added line that matches a
@@ -198,7 +199,7 @@ merged, and never prune to make a failure disappear. `/harvest` backfills in bul
 ## Flags (vault/flags/) — verification ergonomics required
 - pending-review.md — escalated slices, Tier 3 tiebreaks, architecture candidates,
   retro proposals, test-budget overruns, nearby-improvement notes, risk and UI approvals
-  a human must give (`approve-risk.sh …` / `approve-ui.sh …` — the exact command and why). Continue with
+  a human must give (`~/.tbv/scripts/tbv approve <ID or contract>` — the exact command and why). Continue with
   non-dependent work.
 - blocked.md — Auditor CRITICAL only. Halt that slice, continue with next
   non-dependent slice. Never ship a known-critical finding.

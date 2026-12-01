@@ -6,7 +6,7 @@
       "id": "grill",
       "label": "Grill",
       "description": "Settle every human decision before any slice exists: UX calls (with an approved UI contract and prototype), one-way doors, risks. Decisions become ADRs; boundaries become fitness rules.",
-      "uses": ["skill:grill", "skill:ui-prototype", "script:approve-ui.sh", "skill:codebase-map"],
+      "uses": ["skill:grill", "skill:ui-prototype", "script:approve.sh", "skill:codebase-map"],
       "next": ["plan"]
     },
     {
@@ -20,7 +20,7 @@
       "id": "risk",
       "label": "Risk gate",
       "description": "Score each slice 0-100; the class sets the controls. Critical slices wait for a human authorization.",
-      "uses": ["skill:risk-gate", "script:adopt-plan.sh", "script:risk-gate.sh", "script:approve-risk.sh"],
+      "uses": ["skill:risk-gate", "script:adopt-plan.sh", "script:risk-gate.sh", "script:approve.sh"],
       "next": ["contract"]
     },
     {

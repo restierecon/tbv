@@ -3,6 +3,7 @@
 here="$(cd "$(dirname "$0")" && pwd)"
 case "${1:-}" in
   update|version) exec "$here/harness.sh" "$@" ;;
+  approve) shift; exec "$here/approve.sh" "$@" ;;
 esac
 entry=""
 for candidate in "$here/../context-firewall/tbv.py" "$HOME/.tbv/context-firewall/tbv.py"; do
