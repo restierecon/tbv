@@ -13,7 +13,7 @@ untested one scores roughly its complexity squared. Over 30 is the conventional 
 The gate's `crap` step blocks a slice only for functions its diff touches. Hotspots the
 diff doesn't touch are planned work: found here, fixed in their own slices.
 
-Under Cursor or Copilot without a skill loader, read this file from
+If your tool didn't load this skill, read this file from
 `~/.tbv/skills/crap-hotspots/SKILL.md`; everything it asks for is gate.sh and files.
 
 ## 1. Measure — in a subagent, so the full score list stays out of your context

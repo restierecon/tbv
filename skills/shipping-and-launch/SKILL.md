@@ -251,6 +251,8 @@ Every deployment needs a rollback plan before it happens:
 1. Disable feature flag (if applicable)
    OR
 1. Deploy previous version: `git revert <commit> && git push`
+   (vault project: also log it — `log-event.sh <ID> rollback REVERTED --category
+   risk-underestimate --signal "<why>"`, risk-gate skill → Rollback)
 2. Verify rollback: health check, error monitoring
 3. Communicate: notify team of rollback
 

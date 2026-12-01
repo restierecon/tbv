@@ -10,7 +10,7 @@ does. Mutation matters most: a slice rated `elevated` needs `gate.mutation` (or
 live-verified evidence) or it waits on a human merge approval. This skill sets up every
 step the repo can support today and turns the rest into planned work.
 
-Under Cursor or Copilot without a skill loader, read this file from
+If your tool didn't load this skill, read this file from
 `~/.tbv/skills/configure-gates/SKILL.md`; everything it asks for is scripts and files.
 
 ## When

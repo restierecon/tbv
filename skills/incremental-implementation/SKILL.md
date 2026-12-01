@@ -18,6 +18,13 @@ Build in thin vertical slices — implement one piece, test it, verify it, then 
 
 **When NOT to use:** Single-file, single-function changes where the scope is already minimal.
 
+**In a vault-tracked project running the Autonomous Engineering Protocol**, the slice
+is already planned (slice-planning skill) and ships complete, user-visible behavior.
+The increments here are steps inside one slice's branch, not separate merges to main.
+Skip Rule 3: a flag that hides unfinished work is an unfinished slice, so split the
+slice at /grill instead. The code examples below carry comments to explain themselves. The gate's `comments` step
+fails comments in a slice's diff, so don't copy them.
+
 ## The Increment Cycle
 
 ```

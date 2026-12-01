@@ -17,6 +17,14 @@ Build production-quality user interfaces that are accessible, performant, and vi
 - Adding interactivity or state management
 - Fixing visual or UX issues
 
+**In a vault-tracked project running the Autonomous Engineering Protocol**, a slice
+with `ui_contract` set builds to that approved contract
+(vault/ui/<feature-slug>/contract.md, with the prototype and screenshots beside it).
+Where this skill and the contract disagree, the contract wins. A contract you can't
+build as written is STATUS: SCOPE-EXPANSION, never an improvised layout.
+The code examples below carry comments to explain themselves. The gate's `comments` step
+fails comments in a slice's diff, so don't copy them.
+
 ## Component Architecture
 
 ### File Structure

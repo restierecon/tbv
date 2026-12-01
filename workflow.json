@@ -102,7 +102,7 @@
     "skill:debugging-and-error-recovery",
     "skill:deprecation-and-migration",
     "skill:frontend-ui-engineering",
-    "skill:observability-and-instrumentation",
+    "skill:observability",
     "skill:performance-optimization",
     "skill:shipping-and-launch"
   ]
