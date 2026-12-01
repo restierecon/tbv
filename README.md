@@ -161,7 +161,8 @@ Enforcement is mechanical, not prose:
   It works only where the message is surely yours: `CLAUDE_CODE_ENTRYPOINT` must be `cli`
   or `claude-vscode` (set `TBV_CHAT_ENTRYPOINTS` to change the list), not a remote
   session, and the Claude Code process must not be running with `-p`/`--print` or SDK
-  stream flags. A diff over 800 lines (`TBV_CHAT_DIFF_LINES`) goes to the terminal
+  stream flags (checked with `ps`; skipped where `ps -o` is unavailable, as in Git Bash,
+  leaving the entrypoint check). A diff over 800 lines (`TBV_CHAT_DIFF_LINES`) goes to the terminal
   instead. Anything else you type passes through untouched. Copilot CLI and Cursor keep
   the terminal command.
 - **Audit** — every assessment, reassessment, scope expansion, rollback and verdict is a
