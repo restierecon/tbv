@@ -127,8 +127,10 @@ assessment hash and, for merge, the patch-id. A later decision supersedes an ear
 one; a denial blocks. No agent can write that ledger or `vault/risk-policy.json`:
 guard.sh refuses it, and vault-guard.sh restores either file if a tool call changes it.
 Never ask the human to paste a command into an agent's shell; it will refuse.
-In an interactive Claude Code session the human can instead send `tbv approve <ID>` as
-a chat message: a UserPromptSubmit hook answers it with the brief, diff and a code, and
+In the chat of an interactive Claude Code session, a local Cursor window or a local VS
+Code window, the human can instead send `tbv approve <ID>` as a chat message: a prompt
+hook (UserPromptSubmit, or Cursor's beforeSubmitPrompt) answers it with the brief, diff
+and a code, and
 `tbv approve|reject <ID> <code>` records the decision. Those messages never reach you;
 don't type them, run approve-chat.sh, or echo a code back.
 
