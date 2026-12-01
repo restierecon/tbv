@@ -10,8 +10,8 @@ A BLOCK costs a builder round and a second audit. This pass closes the common ga
 each one with a test, so the auditor confirms instead of discovers.
 
 Run it once per slice whose brief's STANDING names it: after the criteria are green,
-before clean-diff, the final `gate.sh` and the report. Under Cursor or Copilot without
-a skill loader, read this file from `~/.tbv/skills/harden-diff/SKILL.md`.
+before clean-diff, the final `gate.sh` and the report. If your tool didn't load this skill,
+read this file from `~/.tbv/skills/harden-diff/SKILL.md`.
 
 ## 1. Map the boundaries the diff crosses
 From `git diff main...HEAD -- . ':(exclude)vault'`, list every place data crosses a

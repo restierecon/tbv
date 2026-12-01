@@ -14,7 +14,8 @@ end-to-end path that makes one piece of user-visible behavior real.
    actor's words, never the implementation ("so that I don't lose my draft", not
    "so that we persist to localStorage"). Title plus `so_that` is the user story the
    slice ships as; a slice whose `so_that` you can only state as "so that the system
-   works" has no user-visible value and is probably a layer, not a slice.
+   works" has no user-visible value and is probably a layer, not a slice. The
+   user-story skill has the format and Gherkin criteria when a story needs work.
 2. Touches every layer that behavior needs (DB + API + UI + tests as applicable)
 3. Testable and demonstrable with NO other slice complete
 

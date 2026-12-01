@@ -3251,7 +3251,7 @@ done
 if grep -q '\.claude/skills/verify-' "$CV/SKILL.md" 2>/dev/null; then ok "create writes to .claude/skills/verify-<project>"; else bad "create writes to .claude/skills/verify-<project>" "missing"; fi
 if grep -qx 'disable-model-invocation: true' "$MV/SKILL.md" 2>/dev/null; then ok "maintain keeps disable-model-invocation"; else bad "maintain keeps disable-model-invocation" "missing"; fi
 # shellcheck disable=SC2016
-if grep -q '`Explore`' "$MV/SKILL.md" 2>/dev/null && grep -q 'slice/VERIFY-MAINT' "$MV/SKILL.md" && grep -q 'pending-review\.md' "$MV/SKILL.md"; then ok "maintain: Explore readers, VERIFY-MAINT branch, gaps to pending-review"; else bad "maintain: Explore readers, VERIFY-MAINT branch, gaps to pending-review" "missing"; fi
+if grep -q '`Explore`' "$MV/SKILL.md" 2>/dev/null && grep -q 'adopt-plan.sh <ID>' "$MV/SKILL.md" && grep -q 'land-slice.sh <ID>' "$MV/SKILL.md" && ! grep -q 'slice/VERIFY-MAINT' "$MV/SKILL.md" && grep -q 'pending-review\.md' "$MV/SKILL.md"; then ok "maintain: Explore readers, corrections land as an adopted slice, gaps to pending-review"; else bad "maintain: Explore readers, corrections land as an adopted slice, gaps to pending-review" "missing"; fi
 REVIEWER="$ROOT/agents/reviewer.md"
 if grep -q 'verify-\*.*live-verified\|live-verified.*verify-\*' "$REVIEWER"; then ok "reviewer ties live-verified to a verify-* skill"; else bad "reviewer ties live-verified to a verify-* skill" "missing"; fi
 rtools=$(sed -n 's/^tools: //p' "$REVIEWER")

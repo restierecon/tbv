@@ -10,7 +10,7 @@ Slop Checklist) and REJECTs what it finds. Each REJECT costs a full builder roun
 pass finds the same things first, while fixing them is one edit.
 
 Run it once per slice: after the tests are green and refactored, before the final
-`gate.sh` and the report. Under Cursor or Copilot without a skill loader, read this
+`gate.sh` and the report. If your tool didn't load this skill, read this
 file from `~/.tbv/skills/clean-diff/SKILL.md`.
 
 ## 1. List what the diff adds

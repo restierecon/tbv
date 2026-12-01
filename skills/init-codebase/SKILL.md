@@ -25,7 +25,7 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
    alone: `git commit -m "chore(vault): drop memory layer"`. Git history keeps them;
    never delete them any other way. Resume state is git + task-tree.json from here on.
 7. Create vault/standing-orders.md: header "# Standing Orders", the line "Numbered;
-   pasted verbatim into every builder/reviewer/auditor brief (STANDING). Append, never
+   pasted verbatim into every tester/builder/reviewer/auditor brief (STANDING). Append, never
    renumber.", then these starting orders:
    1. Work only inside the assigned branch or worktree; never touch main directly.
    2. Never edit vault/task-tree.json or vault/log.jsonl; return verdicts as text.
