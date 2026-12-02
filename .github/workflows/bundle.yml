@@ -44,10 +44,10 @@ jobs:
           notes="Full-history git bundle of main at $SHA. Restore with: git clone tbv.bundle tbv"
           git tag -f bundle-latest "$SHA"
           git push -f origin refs/tags/bundle-latest
+          next="bundle-$SHA"
+          gh release create "$next" tbv.bundle --target "$SHA" --title "Repository bundle (latest main)" --notes "$notes" --latest=false
           if gh release view bundle-latest >/dev/null 2>&1; then
-            gh release edit bundle-latest --notes "$notes"
-          else
-            gh release create bundle-latest --title "Repository bundle (latest main)" --notes "$notes" --latest=false
+            gh release delete bundle-latest --yes
           fi
-          gh release upload bundle-latest tbv.bundle --clobber
-          gh release view bundle-latest --json assets --jq '.assets[].name | select(. != "tbv.bundle")' | xargs -r -n1 gh release delete-asset bundle-latest -y
+          gh release edit "$next" --tag bundle-latest
+          git push origin --delete "refs/tags/$next"
