@@ -237,7 +237,7 @@ ci_status() {
 out_of_scope() {
   local slice="$1" dir="$2" range="$3" globs=() g f hit
   while IFS= read -r g; do globs+=("$g"); done < <(jq -r '.risk.scope.files[]' <<<"$slice")
-  git -C "$dir" diff --name-only "$range" -- . ':(exclude)vault' | while IFS= read -r f; do
+  git -C "$dir" diff --name-only "$range" -- . ':(exclude)vault' ':(exclude)FEATURES.md' | while IFS= read -r f; do
     hit=0
     for g in "${globs[@]}"; do
       # shellcheck disable=SC2254

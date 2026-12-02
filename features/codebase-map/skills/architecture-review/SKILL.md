@@ -40,6 +40,9 @@ earning its keep. "Vanishes" is your refactor candidate.
    - Same validation/query/transform logic re-implemented across slices (rule of
      three reached → extraction candidate)
    - Code untestable through its current interface
+   - A feature in FEATURES.md spread across many top-level folders, or a file in several
+     features that isn't shared code (move it into its feature's folder as a refactor
+     slice)
    - With `gate.crap` set in project.md: the repo-wide CRAP hotspots, measured and
      classified per the crap-hotspots skill (~/.tbv/skills/crap-hotspots/SKILL.md)
 4. For each candidate, one card: Files · Problem (in domain language) · Evidence (the

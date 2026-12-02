@@ -16,8 +16,10 @@ if [ -f vault/stories.md ]; then
   while IFS= read -r id; do known+=("$id"); done < <(sed -n 's/^## \([^ ]*\) .*/\1/p' vault/stories.md)
 fi
 external=$(printf '%s\n' "${known[@]}" | jq -R . | jq -s 'map(select(length > 0))')
+features=null
+[ -f FEATURES.md ] && features=$(sed -n 's/^## \([a-z0-9-]*\) - .*/\1/p' FEATURES.md | jq -R . | jq -s .)
 
-errors=$(jq -r --argjson external "$external" '
+errors=$(jq -r --argjson external "$external" --argjson features "$features" '
   def verdicts: ["PASS","FAIL","COMPLETE","FAILED","APPROVED","REJECTED","CLEARED","CLEARED-WITH-FINDINGS","BLOCKED"];
   def nonempty: type == "string" and test("\\S");
   def triggers: ["auth","sessions","data-access","user-input","file-uploads","secrets","dependencies","external-calls","llm-tools"];
@@ -49,6 +51,12 @@ errors=$(jq -r --argjson external "$external" '
          elif .ui_contract == null then empty
          elif (.ui_contract | type) == "string" and (.ui_contract | test("^vault/ui/[^/]+/contract\\.md$")) then empty
          else "\($s): ui_contract \(.ui_contract | tojson) must be null or vault/ui/<feature-slug>/contract.md" end),
+        (if $features == null then empty
+         elif (.feature | type) != "string" or (.feature | test("^[a-z0-9]+(-[a-z0-9]+)*$") | not)
+         then "\($s): feature must name the FEATURES.md entry it belongs to (got: \(.feature // "none"))"
+         elif IN(.feature; $features[]) then empty
+         elif (.risk.scope.files | type) == "array" and IN("FEATURES.md"; .risk.scope.files[]) then empty
+         else "\($s): feature '\''\(.feature)'\'' is not in FEATURES.md — name an existing one, or add FEATURES.md to risk.scope.files so the slice adds it" end),
         (if (.depends_on | type) != "array" then "\($s): depends_on must be an array"
          else .depends_on[] | select(IN($ids[], $external[]) | not)
            | "\($s): depends_on '\''\(.)'\'' unresolved (not in draft, task-tree.json or stories.md)" end),

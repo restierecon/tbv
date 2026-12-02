@@ -49,6 +49,9 @@ with a line range, not whole.
 
 ## Rules
 - Follow existing project patterns — check vault/decisions/ and neighboring code before inventing
+- Put new code in its feature's folder and keep FEATURES.md true in the same diff: a
+  file you add, move or delete updates the slice's `feature` entry (the gate's
+  `features` step fails a new file no feature covers)
 - Load stack-convention skills when they apply; skip the generic review/security/git
   practice skills — this manifest and the reviewer/auditor already cover them. clean-diff
   and harden-diff are this manifest's own passes (Method step 3), not generic skills.

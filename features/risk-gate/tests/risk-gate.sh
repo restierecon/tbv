@@ -362,6 +362,10 @@ echo "in scope" >> "$repo/src/app.txt"
 git -C "$repo" add src && git -C "$repo" commit -q -m "in scope"
 out=$(cd "$repo" && "$GATE" scope 2>&1)
 if echo "$out" | grep -q "^scope PASS"; then ok "gate scope passes inside risk.scope.files"; else bad "gate scope passes inside risk.scope.files" "$out"; fi
+printf '# Features\n' > "$repo/FEATURES.md"
+git -C "$repo" add FEATURES.md && git -C "$repo" commit -q -m "map"
+out=$(cd "$repo" && "$GATE" scope 2>&1)
+if echo "$out" | grep -q "^scope PASS"; then ok "FEATURES.md is always in scope, so a slice can map what it adds"; else bad "FEATURES.md is always in scope, so a slice can map what it adds" "$out"; fi
 mkdir -p "$repo/db" && echo "alter" > "$repo/db/migrate.sql"
 git -C "$repo" add db && git -C "$repo" commit -q -m "drift"
 status=0; out=$(cd "$repo" && "$GATE" scope 2>&1) || status=$?

@@ -86,6 +86,9 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
 - [ ] No new dependency cycle or rule break: the gate's `arch` step owns the CRITICAL
       when vault/architecture.json exists; without it, a new import cycle the impact
       block shows is a NIT naming the import to invert
+- [ ] FEATURES.md still tells the truth: the slice's feature entry names the files it
+      added and its one-line behavior matches what shipped (gate's `features` step owns
+      an unmapped file; a stale description is a NIT)
 - [ ] No scope creep — diff contains only this slice ("also improved X" = REJECT); every
       changed file is inside the slice's `risk.scope.files` (gate's `scope` step owns the
       CRITICAL; a file it missed is CRITICAL too)

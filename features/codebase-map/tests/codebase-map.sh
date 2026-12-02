@@ -108,4 +108,18 @@ if grep -q 'vault/architecture.json' "$ROOT/skills/grill/SKILL.md" && grep -q 'a
 if [ -f "$ROOT/scripts/graph-viewer.html" ]; then ok "the install ships the graph viewer template"; else bad "the install ships the graph viewer template" "missing"; fi
 
 
+echo "== feature map wiring =="
+if grep -q 'Read FEATURES.md first' "$ROOT/PROTOCOL.md" && grep -q 'FEATURES.md' "$ROOT/skills/grill/SKILL.md" \
+   && grep -q '"feature": "cart"' "$ROOT/skills/slice-planning/SKILL.md" && grep -q 'FEATURES.md' "$ROOT/skills/init-codebase/SKILL.md"; then
+  ok "protocol, grill, slice-planning and init-codebase all use FEATURES.md"
+else
+  bad "protocol, grill, slice-planning and init-codebase all use FEATURES.md" "missing"
+fi
+if grep -q 'keep FEATURES.md true in the same diff' "$ROOT/agents/builder.md" && grep -q 'FEATURES.md still tells the truth' "$ROOT/agents/reviewer.md" \
+   && grep -q 'feature: auth' "$ROOT/skills/harvest/SKILL.md"; then
+  ok "builder keeps the map true, reviewer checks it, harvest records each story's feature"
+else
+  bad "builder keeps the map true, reviewer checks it, harvest records each story's feature" "missing"
+fi
+
 summary
