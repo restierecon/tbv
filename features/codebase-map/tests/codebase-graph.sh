@@ -25,7 +25,8 @@ build() { (cd "$1" && "$PY" "$GRAPH" build "${@:2}" 2>&1); }
 imports_of() { field "$1" '" ".join(e["to"][5:] for e in F(sys.argv[3])["out"] if e["kind"] == "import")' "$2"; }
 field() {
   "$PY" -c 'import json,sys
-g = json.load(open(sys.argv[1]))
+sys.stdout.reconfigure(encoding="utf-8")
+g = json.load(open(sys.argv[1], encoding="utf-8"))
 E = g["entities"]
 F = lambda p: E["file:" + p]
 D = lambda d: E["dir:" + d]
@@ -522,7 +523,7 @@ else
 fi
 
 echo "== codebase-graph.py — feature map =="
-features() { (cd "$1" && "$PY" "$GRAPH" features "${@:2}" 2>&1); }
+features() { (cd "$1" && "$PY" "$GRAPH" features "${@:2}" 2>&1 | tr -d '\r'; exit "${PIPESTATUS[0]}"); }
 out=$(cd "$REPO" && "$PY" "$GRAPH" features 2>&1); status=$?
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "^PASS [0-9]* features cover \([0-9]*\) of \1 files$"; then
   ok "every file in this repo belongs to a feature in its FEATURES.md"

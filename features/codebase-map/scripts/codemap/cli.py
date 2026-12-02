@@ -1,4 +1,5 @@
 import os
+import posixpath
 import subprocess
 import sys
 
@@ -161,8 +162,7 @@ def run_impact(args, rev):
     base = take(args, "--base")
     if bool(base) == bool(args):
         usage()
-    top = os.getcwd()
-    changed = [os.path.relpath(a, top) for a in args] or [p for p in git("diff", "--name-only", "%s...%s" % (base, rev)).splitlines() if not p.startswith("vault/")]
+    changed = args or [p for p in git("diff", "--name-only", "%s...%s" % (base, rev)).splitlines() if not p.startswith("vault/")]
     if not changed:
         print("CHANGE IMPACT: no files changed against %s" % base)
         return 0
@@ -192,14 +192,23 @@ def merge_base(base, rev):
     return base
 
 
-def absolute_paths(command, args):
+def repo_path(arg, top, prefix):
+    if os.path.isabs(arg):
+        return os.path.relpath(arg, top).replace(os.sep, "/")
+    return posixpath.normpath(prefix + arg.replace(os.sep, "/"))
+
+
+def resolve_paths(command, args, top):
     path_flags = ("--coverage", "--rules", "--out")
     value_flags = path_flags + ("--base", "--rev", "--days")
+    prefix = git("rev-parse", "--show-prefix").strip()
     result = []
     for i, arg in enumerate(args):
         before = args[i - 1] if i else None
-        if before in path_flags or (command == "impact" and not arg.startswith("--") and before not in value_flags):
+        if before in path_flags:
             arg = os.path.abspath(arg)
+        elif command == "impact" and not arg.startswith("--") and before not in value_flags:
+            arg = repo_path(arg, top, prefix)
         result.append(arg)
     return result
 
@@ -212,6 +221,7 @@ def main():
     runner = {"build": run_build, "impact": run_impact, "check": run_check, "features": run_features}.get(command)
     if not runner:
         usage()
-    args = absolute_paths(command, args)
-    os.chdir(git("rev-parse", "--show-toplevel").strip())
+    top = git("rev-parse", "--show-toplevel").strip()
+    args = resolve_paths(command, args, top)
+    os.chdir(top)
     sys.exit(runner(args, take(args, "--rev", "HEAD")))
