@@ -278,6 +278,12 @@ nothing. A project that really has no tests writes `- gate.test: none`. Two more
 and need no line; both look only at what the diff against `main` (`GATE_BASE` to
 override) adds, outside `vault/`:
 - `markers` fails on an added TODO, FIXME or XXX.
+- `skips` fails when the diff skips, focuses or deletes a test, so a green suite would
+  not run it: `it.skip`, `test.only`, `xit`, `fit`, `@pytest.mark.skip` or `xfail`,
+  `@unittest.skip`, `t.Skip`, `#[ignore]`, `@Disabled`, `@Ignore`, `[Fact(Skip = …)]`,
+  or a deleted test file (a rename is fine). A conditional `skipif` passes. A skip a
+  human has reviewed goes in `- gate.skips.allow: <regex>`, matched against the
+  `<file>:<line>: <text>` or `<file>: deleted` line the step prints.
 - `comments` fails on an added comment (see No comments below).
 
 A third built-in, `scope`, fails a slice branch whose diff leaves the slice's approved
@@ -297,13 +303,46 @@ where each test in `tests/a11y` opens one page in each contract state and assert
 `(await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze()).violations`
 is empty (`@axe-core/playwright`). Without the line it reports SKIP.
 
-Run `gate.sh test` for one step, no arguments for all eleven (the seven above plus `crap`, `mutation`, `scope` and `arch`); a misspelled step name is an
+Run `gate.sh test` for one step, no arguments for all thirteen; a misspelled step name is an
 error, not a SKIP. Full logs land in `.gate/` (gitignored). The gate refuses to run on
 uncommitted changes outside `vault/` so `GATE: PASS @ sha=<sha> patch_id=<id>` always
 describes that SHA. The patch-id hashes the diff against the base outside `vault/`
 (`none` when the diff is empty or the base is missing): a clean rebase keeps it, so
 verdicts survive; any content change moves it, so verdicts go stale;
 `GATE_ALLOW_DIRTY=1` overrides it for a local look.
+
+### What counts as green
+Only `gate.sh` with no arguments, on a clean checkout, gives a verdict. It ends with
+`GATE: PASS` or `GATE: FAIL`, followed by `skipped=<steps>` when any step reported
+SKIP, so a PASS that ran little says so. It also writes a receipt to
+`.git/tbv/gate/<patch_id>`, which guard.sh keeps every agent from writing. A run of
+named steps, or one under `GATE_ALLOW_DIRTY=1`, ends with `STEPS: PASS` or
+`STEPS: FAIL` and writes no receipt: it is a look, not a verdict.
+`record-gate.sh <ID> automated PASS` refuses a patch_id without a PASS receipt, and the
+merge check refuses one too, so a pasted `GATE: PASS` line proves nothing. A later full
+FAIL at the same patch_id replaces the receipt, so a flaky suite can't keep an old PASS.
+
+### Remote CI (opt-in)
+A local gate runs on one machine. When the project's CI runs elsewhere (other operating
+systems, devices, a cloud), /grill asks once and records the answer in
+`vault/project.md`:
+
+```markdown
+- gate.ci: <a command that exits 0 only when every required CI job passed at {sha}>
+```
+
+or `- gate.ci: none`. TBV assumes no CI system, OS or cloud: the command is the
+project's own, and `{sha}` becomes the full SHA of the `slice/<ID>` tip. Pending,
+cancelled or missing jobs must exit non-zero. With a command set, the merge check
+(`land-slice.sh`, and guard.sh on any merge) runs it and lists `ci` among the controls
+the slice needs; push the slice branch and let its CI finish first. For example, on
+GitHub with the `gh` CLI:
+
+```markdown
+- gate.ci: test "$(gh api 'repos/OWNER/REPO/commits/{sha}/check-runs?per_page=100' --jq '[.check_runs[] | select(.conclusion != "success" and .conclusion != "skipped")] | length')" = 0 && test "$(gh api 'repos/OWNER/REPO/commits/{sha}/check-runs' --jq .total_count)" -gt 0
+```
+
+Keep it a status query, not a CI run: it runs inside the merge check.
 
 ### Configured for you
 The Director sets the gate up itself. It runs the configure-gates skill at
@@ -1122,14 +1161,14 @@ end to end); codebase-graph.py's in `tests/codebase-graph.sh`.
 | crap-score.py | `crap-score.py <coverage file> [-x <glob>]... [paths]` | Prints `<path>:<start>-<end> <score> <name>` per function for `gate.crap`: lizard complexity joined with LCOV, Cobertura, JaCoCo or coverage.py JSON line coverage. Unknown report format or missing lizard exits non-zero. |
 | codebase-graph.py | `codebase-graph.py build [--rev R] [--days N] [--coverage F] [--rules F] [--out D]` · `impact (--base R \| <files>…)` · `check --rules F --base R` | Entry point for the `codemap/` package. `build` writes `graph.json` + `graph.html` (from graph-viewer.html) to `.gate/` and prints a ≤ 20-line summary with the SEEN breakdown, exiting 1 when a setup's workflow.json has errors; `impact` prints the CHANGE IMPACT block; `check` exits 1 listing each forbidden dependency or new import-cycle edge HEAD adds over the base, and backs gate.sh's `arch` step. Reads committed trees only (`git cat-file`). Bad usage exits 2. |
 | mutation-report.py | `mutation-report.py <report \| ->` | Prints `<path>:<line> <killed\|survived\|timeout\|no-coverage> <description>` per mutant for `gate.mutation`, or `no-mutants`: reads mutation-testing-report-schema JSON, PIT XML, cargo-mutants outcomes.json, Gremlins JSON, or mutmut 3 results (`-` for stdin). Unknown format exits non-zero. |
-| gate.sh | `gate.sh [lint\|types\|test\|build\|a11y\|crap\|mutation\|markers\|comments\|scope\|contract\|arch ...]` or `gate.sh test -- <targets>` | Refuses a dirty tree (`GATE_ALLOW_DIRTY=1` overrides), an unknown step, or a missing `gate.test`. With `-- <targets>`, runs only those tests through `gate.test.focus` and ends `FOCUSED:`, never `GATE:`. Flags a passing test step slower than `gate.test.budget`. Fails a function the diff touches whose `gate.crap` score is over `gate.crap.max`, and a diff whose added lines' mutants score under `gate.mutation.min`. Runs the gate one line per step, a ≤ 30-line failure excerpt (`GATE_EXCERPT_LINES`), full log in `.gate/<step>.log`. Exit 0 all pass, 1 otherwise. From a worktree that predates project.md, it reads the main checkout's. |
+| gate.sh | `gate.sh [lint\|types\|test\|build\|a11y\|crap\|mutation\|markers\|skips\|comments\|scope\|contract\|arch ...]` or `gate.sh test -- <targets>` | Refuses a dirty tree (`GATE_ALLOW_DIRTY=1` overrides), an unknown step, or a missing `gate.test`. With `-- <targets>`, runs only those tests through `gate.test.focus` and ends `FOCUSED:`, never `GATE:`. Named steps, or a dirty tree under `GATE_ALLOW_DIRTY=1`, end `STEPS:`; only a full clean run ends `GATE:` (with `skipped=` for any SKIP) and writes the receipt in `.git/tbv/gate/`. Fails a diff that skips, focuses or deletes tests (`skips`). Flags a passing test step slower than `gate.test.budget`. Fails a function the diff touches whose `gate.crap` score is over `gate.crap.max`, and a diff whose added lines' mutants score under `gate.mutation.min`. Runs the gate one line per step, a ≤ 30-line failure excerpt (`GATE_EXCERPT_LINES`), full log in `.gate/<step>.log`. Exit 0 all pass, 1 otherwise. From a worktree that predates project.md, it reads the main checkout's. |
 | find-comments.sh | `find-comments.sh --base <ref>` or `find-comments.sh <file>...` | Prints `path:line: text` for every comment added since `<ref>`, or in the given files. Exit 1 when it finds one, 2 on bad usage. |
 | log-event.sh | `log-event.sh <ID\|-> <event> <verdict> [--sha S] [--patch-id P] [--evidence E] [--attempt N] [--score 0-100] [--hash H] [--category C]... [--signal TEXT]...` | Appends one JSON line to the main checkout's `vault/log.jsonl`. Events include `risk`, `scope` and `rollback`. Up to 5 signals of 200 chars. Unknown events, categories or evidence rungs, or a score outside 0-100, exit 1 and list the valid ones. Prints `RETRO DUE` when a category recurs across slices. |
 | contract.sh | `contract.sh lint <plan>` · `lock <ID> [--revise]` · `check [ID] [--ref REF]` | The slice contract. `lint` checks every plan slice has `{tests, budget}` or `"none: <reason>"` (check-plan.sh runs it). `lock` hashes the acceptance tests on `slice/<ID>` after confirming they fail and that nothing else changed, writes `contract.locked`, logs a `contract` event and commits. `check` (gate.sh's `contract` step, and the merge check) fails on a changed test or a diff over budget; exit 3 means the slice has no contract. |
 | adopt-plan.sh | `adopt-plan.sh [ID]...` · `--discard` | The Director's plan adoption in one call: re-runs check-plan.sh on vault/plan-draft.json, refuses a picked slice whose `depends_on` stays behind in the draft or an ID already live, appends the slices to task-tree.json, runs `risk-gate.sh assess` on each, deletes the draft and commits. `--discard` deletes a rejected draft. |
-| record-gate.sh | `record-gate.sh <ID> <self_review\|automated\|reviewer\|auditor> <verdict\|'skip: <reason>'> [--gate-line LINE] [log-event.sh options]` | One gate verdict in one call: sets the slice's gate in task-tree.json, appends the log.jsonl line (sha and patch_id read from gate.sh's result line), and commits both. Refuses a verdict the gate can't give, or one that contradicts the gate line, before writing anything. |
+| record-gate.sh | `record-gate.sh <ID> <self_review\|automated\|reviewer\|auditor> <verdict\|'skip: <reason>'> [--gate-line LINE] [log-event.sh options]` | One gate verdict in one call: sets the slice's gate in task-tree.json, appends the log.jsonl line (sha and patch_id read from gate.sh's result line), and commits both. Refuses a verdict the gate can't give, one that contradicts the gate line, or an automated PASS with no gate.sh PASS receipt at its patch_id, before writing anything. |
 | land-slice.sh | `land-slice.sh <ID> [-m MESSAGE]` | The merge in one call, from the main checkout: `risk-gate.sh check <ID> merge`, a `git merge-tree` conflict check that leaves main untouched, squash-merge, tag `<ID>-done`, gate 5 and status `done` in task-tree.json, `merge done` with the CONTROLS line in log.jsonl, a bookkeeping commit, then the branch and worktree removed. guard.sh runs the merge check on the command too, and blocks subagents from all three scripts. |
-| risk-gate.sh | `risk-gate.sh lint\|table <plan>` · `score [file\|-]` · `show\|assess\|audit <ID>` · `check <ID> build\|merge` · `scope [ID]` · `pending` · `calibrate` | Scores a slice's `risk` (0-100, class, floors, controls) the same way every time. `assess` records it in log.jsonl; `check` exits 1 listing every missing control and ends `RISK: PASS\|FAIL`; `scope` backs gate.sh's step; `pending` feeds the SessionStart hook. Exit 2 (fail closed) without jq or on a malformed `vault/risk-policy.json`. |
+| risk-gate.sh | `risk-gate.sh lint\|table <plan>` · `score [file\|-]` · `show\|assess\|audit <ID>` · `check <ID> build\|merge` · `scope [ID]` · `pending` · `calibrate` | Scores a slice's `risk` (0-100, class, floors, controls) the same way every time. `assess` records it in log.jsonl; `check` exits 1 listing every missing control and ends `RISK: PASS\|FAIL`; at merge, a gate PASS needs gate.sh's receipt, and a `gate.ci` command must report CI green at the slice tip; `scope` backs gate.sh's step; `pending` feeds the SessionStart hook. Exit 2 (fail closed) without jq or on a malformed `vault/risk-policy.json`. |
 | approve.sh | `tbv approve [<ID> \| vault/ui/<slug>/contract.md]` | The human's approvals. Refuses without a TTY, with an agent marker set (CLAUDECODE, CURSOR_AGENT, COPILOT_AGENT, TBV_AGENT) or under a Claude Code, Copilot CLI or cursor-agent process. With no argument it lists every pending critical authorization, merge (once the other controls pass), downgrade and unapproved UI design, skipping ones already denied; with an ID or contract it offers that item, denied or not. Shows a change brief (title, acceptance criteria, scope, hazards) and the assessment; for a merge, the full diff (paged; `d` shows it again) and the controls; for UI, the contract and the folder's files. Asks y (approve), n (reject), s/Enter (skip) or q (quit); records each decision in `.git/tbv/approvals.jsonl`, bound to the assessment hash, patch-id or folder hash. |
 | approve-chat.sh | `UserPromptSubmit` hook | Chat approvals in Claude Code: answers `tbv approve`, `tbv approve <ID or contract>` and `tbv approve\|reject <ID or contract> <code>` typed by the human, blocking the message so the model never sees it. Refuses outside an interactive session (entrypoint not `cli`/`claude-vscode`, remote, or `-p`/SDK flags). The code is a fingerprint of the item (assessment hash, patch-id or folder hash), so a change after review voids it. |
 | approve-lib.sh | sourced | Shared by approve.sh and approve-chat.sh: finds pending items, writes the ledger. |
