@@ -569,41 +569,48 @@ commit "$repo" broken
 out=$(features "$repo" --base main); status=$?
 expect "bad headings, unknown lines, duplicate ids, unknown uses and empty entries all fail" "$status $out" "1 FAIL 5 problem(s) in FEATURES.md:
   line 3: a feature heading is '## <lowercase-id> - <Name>', not '## Cart'
-  line 8: 'test' is not a feature line (one of: code, tests, docs, uses)
+  line 8: 'test' is not a feature line (one of: code, tests, docs, verify, uses)
   line 11: feature 'cart' is listed twice
   feature 'cart' uses unknown feature 'billing'
   feature 'empty' lists no code, tests or docs"
 rm -rf "$repo"
 
-echo "== codebase-graph.py — features --affected =="
+echo "== codebase-graph.py — features --paths tests --affected =="
 repo=$(new_repo)
 mkdir -p "$repo/src/cart" "$repo/src/checkout" "$repo/tests/cart" "$repo/tests/checkout"
-for f in src/cart/cart.py src/checkout/pay.py tests/cart/test_cart.py tests/checkout/test_pay.py tests/checkout/test_refund.py README.md; do printf 'x = 1\n' > "$repo/$f"; done
-printf '# Features\n\n## cart - Cart\n- code: src/cart/\n- tests: tests/cart/\n\n## checkout - Checkout\n- code: src/checkout/\n- tests: tests/checkout/test_*.py\n- uses: cart\n\n## project - Project\n- docs: README.md\n' > "$repo/FEATURES.md"
+mkdir -p "$repo/verify"
+for f in src/cart/cart.py src/checkout/pay.py tests/cart/test_cart.py tests/checkout/test_pay.py tests/checkout/test_refund.py README.md verify/checkout.sh; do printf 'x = 1\n' > "$repo/$f"; done
+printf '# Features\n\n## cart - Cart\n- code: src/cart/\n- tests: tests/cart/\n\n## checkout - Checkout\n- code: src/checkout/\n- tests: tests/checkout/test_*.py\n- verify: verify/checkout.sh\n- uses: cart\n\n## project - Project\n- docs: README.md\n' > "$repo/FEATURES.md"
 commit "$repo" init
 git -C "$repo" checkout -q -b slice
 printf 'x = 2\n' > "$repo/src/checkout/pay.py"
-out=$(cd "$repo" && "$PY" "$GRAPH" features --affected 2>&1 | tr -d '\r')
+out=$(cd "$repo" && "$PY" "$GRAPH" features --paths tests --affected 2>&1 | tr -d '\r')
 expect "a change runs its feature's tests, a glob expanded to the files it matches" "$out" "affected features: checkout
 tests/checkout/test_pay.py
 tests/checkout/test_refund.py"
 printf 'x = 2\n' > "$repo/src/cart/cart.py"
 commit "$repo" cart
 git -C "$repo" checkout -q src/checkout/pay.py 2>/dev/null
-out=$(cd "$repo" && "$PY" "$GRAPH" features --affected 2>/dev/null | tr -d '\r')
+out=$(cd "$repo" && "$PY" "$GRAPH" features --paths tests --affected 2>/dev/null | tr -d '\r')
 expect "committed and uncommitted changes count, and a feature that uses a changed one runs its tests too" "$out" "tests/cart/
 tests/checkout/test_pay.py
 tests/checkout/test_refund.py"
 git -C "$repo" checkout -q main
 printf 'x = 2\n' > "$repo/README.md"
-out=$(cd "$repo" && "$PY" "$GRAPH" features --affected 2>&1 | tr -d '\r')
+out=$(cd "$repo" && "$PY" "$GRAPH" features --paths tests --affected 2>&1 | tr -d '\r')
 expect "a feature with no tests adds none" "$out" "affected features: project"
 git -C "$repo" checkout -q README.md
 printf 'x = 1\n' > "$repo/setup.py"
-out=$(cd "$repo" && "$PY" "$GRAPH" features --affected 2>/dev/null | tr -d '\r')
+out=$(cd "$repo" && "$PY" "$GRAPH" features --paths tests --affected 2>/dev/null | tr -d '\r')
 expect "a new file in no feature runs every feature's tests" "$out" "tests/cart/
 tests/checkout/test_pay.py
 tests/checkout/test_refund.py"
+out=$(cd "$repo" && "$PY" "$GRAPH" features --paths verify 2>&1 | tr -d '\r')
+expect "--paths verify without --affected lists every feature's verify scripts" "$out" "all features: cart, checkout, project
+verify/checkout.sh"
+rm "$repo/setup.py"
+out=$(cd "$repo" && "$PY" "$GRAPH" features 2>&1 | tr -d '\r')
+expect "a verify script counts as covered by its feature" "$out" "PASS 3 features cover 7 of 7 files"
 rm -rf "$repo"
 
 if "$PY" -c 'import lizard' >/dev/null 2>&1; then

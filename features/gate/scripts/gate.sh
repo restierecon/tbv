@@ -48,7 +48,7 @@ if [ "$affected" -eq 1 ]; then
   [ "${steps[*]}" = "test" ] && [ "$focused" -eq 0 ] || { echo "gate.sh: --affected goes with the test step alone: gate.sh test --affected" >&2; exit 1; }
   py=python3
   command -v "$py" >/dev/null 2>&1 && "$py" -c pass >/dev/null 2>&1 || py=python
-  while IFS= read -r target; do targets+=("$target"); done < <(cd "$top" && "$py" "$GATE_DIR/codebase-graph.py" features --affected --base "${GATE_BASE:-main}" | tr -d '\r')
+  while IFS= read -r target; do targets+=("$target"); done < <(cd "$top" && "$py" "$GATE_DIR/codebase-graph.py" features --paths tests --affected --base "${GATE_BASE:-main}" | tr -d '\r')
   [ ${#targets[@]} -gt 0 ] || { echo "gate.sh: no feature tests cover this change — run gate.sh test for the full suite" >&2; exit 1; }
   focused=1
 fi

@@ -35,5 +35,44 @@ rm -rf "$cg"
 if grep -q '/create-verification-skill' "$ROOT/skills/init-codebase/SKILL.md"; then ok "init-codebase offers /create-verification-skill"; else bad "init-codebase offers /create-verification-skill" "missing"; fi
 if grep -q '/maintain-verification-skill' "$ROOT/skills/architecture-review/SKILL.md"; then ok "architecture-review suggests /maintain-verification-skill"; else bad "architecture-review suggests /maintain-verification-skill" "missing"; fi
 
+echo "== verify-features.sh — each feature's live verify script =="
+VERIFY="$ROOT/scripts/verify-features.sh"
+repo=$(make_repo)
+mkdir -p "$repo/src/cart" "$repo/src/pay" "$repo/verify"
+touch "$repo/src/cart/c.py" "$repo/src/pay/p.py"
+printf 'echo cart drove fine\n' > "$repo/verify/cart.sh"
+printf 'echo pay page 500\nexit 3\n' > "$repo/verify/pay.sh"
+printf '## cart - Cart\n- code: src/cart/\n- verify: verify/cart.sh\n\n## pay - Pay\n- code: src/pay/\n- verify: verify/pay.sh\n- uses: cart\n\n## project - Project\n- code: file.txt\n' > "$repo/FEATURES.md"
+git -C "$repo" add -A && git -C "$repo" commit -q -m map
+status=0; out=$(cd "$repo" && "$VERIFY" 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^verify PASS verify/cart.sh" && echo "$out" | grep -q "^verify FAIL verify/pay.sh (exit 3" \
+   && echo "$out" | grep -q "^  pay page 500" && echo "$out" | grep -q "^VERIFY: FAIL — 1 of 2" && grep -q "cart drove fine" "$repo/.gate/verify/verify_cart.sh.log"; then
+  ok "verify-features.sh runs every feature's verify script, shows a failure's log tail and fails"
+else
+  bad "verify-features.sh runs every feature's verify script, shows a failure's log tail and fails" "exit $status: $out"
+fi
+git -C "$repo" checkout -q -b slice
+echo x >> "$repo/src/pay/p.py"
+status=0; out=$(cd "$repo" && "$VERIFY" --affected 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "verify/pay.sh" && ! echo "$out" | grep -q "verify/cart.sh"; then
+  ok "--affected runs only the verify scripts of the features the change touches"
+else
+  bad "--affected runs only the verify scripts of the features the change touches" "exit $status: $out"
+fi
+git -C "$repo" checkout -q src/pay/p.py
+echo x >> "$repo/src/cart/c.py"
+status=0; out=$(cd "$repo" && "$VERIFY" --affected 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "verify PASS verify/cart.sh" && echo "$out" | grep -q "verify FAIL verify/pay.sh"; then
+  ok "--affected also runs the features that use a changed one"
+else
+  bad "--affected also runs the features that use a changed one" "exit $status: $out"
+fi
+rm -rf "$repo"
+repo=$(make_repo)
+printf '## project - Project\n- code: file.txt\n' > "$repo/FEATURES.md"
+status=0; out=$(cd "$repo" && "$VERIFY" 2>&1) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "^VERIFY: none"; then ok "no verify scripts is said plainly, not a pass"; else bad "no verify scripts is said plainly, not a pass" "exit $status: $out"; fi
+rm -rf "$repo"
+
 
 summary

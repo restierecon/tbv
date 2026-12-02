@@ -6,7 +6,8 @@ from codemap.graphs import glob_regex
 from codemap.repo import git
 
 MAP = "FEATURES.md"
-FIELDS = ("code", "tests", "docs", "uses")
+FIELDS = ("code", "tests", "docs", "verify", "uses")
+PATHS = ("code", "tests", "docs", "verify")
 HEADING = re.compile(r"^## ([a-z0-9]+(?:-[a-z0-9]+)*) - \S")
 FIELD = re.compile(r"^- ([a-z]+):(.*)$")
 
@@ -43,7 +44,7 @@ def matcher(token):
 def coverage(features, files):
     covered, problems = set(), []
     for name, feature in features.items():
-        paths = feature["code"] + feature["tests"] + feature["docs"]
+        paths = [t for field in PATHS for t in feature[field]]
         if not paths:
             problems.append("feature '%s' lists no code, tests or docs" % name)
         for token in paths:
@@ -96,7 +97,7 @@ def changed_since(base):
 
 
 def owners(features, path):
-    return {name for name, feature in features.items() if any(matcher(t).match(path) for t in feature["code"] + feature["tests"] + feature["docs"])}
+    return {name for name, feature in features.items() if any(matcher(t).match(path) for field in PATHS for t in feature[field])}
 
 
 def dependents(features, names):
@@ -108,27 +109,31 @@ def dependents(features, names):
         found |= more
 
 
-def test_paths(features, names, files):
+def field_paths(features, names, files, field):
     paths = set()
     for name in names:
-        for token in features[name]["tests"]:
+        for token in features[name][field]:
             path = token.split("#")[0]
             paths |= {p for p in files if matcher(path).match(p)} if "*" in path else {path}
     return sorted(paths)
 
 
-def affected(base):
+def touched(features, base):
+    names = set()
+    for path in changed_since(base):
+        names |= owners(features, path) or set(features)
+    return dependents(features, names)
+
+
+def paths(field, base=None):
     try:
         text = open(MAP, encoding="utf-8").read()
     except FileNotFoundError:
         print("no %s in the working tree" % MAP, file=sys.stderr)
         return 3
     features, _ = parse(text)
-    direct = set()
-    for path in changed_since(base):
-        direct |= owners(features, path) or set(features)
-    names = sorted(dependents(features, direct))
-    print("affected features: %s" % (", ".join(names) or "none"), file=sys.stderr)
-    for path in test_paths(features, names, git("ls-files").splitlines()):
+    names = sorted(features) if base is None else sorted(touched(features, base))
+    print("%s features: %s" % ("all" if base is None else "affected", ", ".join(names) or "none"), file=sys.stderr)
+    for path in field_paths(features, names, git("ls-files").splitlines(), field):
         print(path)
     return 0
