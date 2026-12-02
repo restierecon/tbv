@@ -29,9 +29,9 @@ in_demo() { (cd "$DEMO" && HOME="$LIVE_HOME" TBV_OFFLINE=1 "$@"); }
 hook() {
   local file="$1" event="$2" name="$3"
   case "$file" in
-    claude) jq -r --arg e "$event" --arg n "$name" '.hooks[$e][].hooks[].command | select(endswith($n))' "$LIVE_HOME/.claude/settings.json" ;;
-    copilot) jq -r --arg e "$event" --arg n "$name" '.hooks[$e][].command | select(endswith($n))' "$LIVE_HOME/.copilot/hooks/tbv.json" ;;
-    cursor) jq -r --arg e "$event" --arg n "$name" '.hooks[$e][].command | select(endswith($n))' "$LIVE_HOME/.cursor/hooks.json" ;;
+    claude) jq -r --arg e "$event" --arg n "$name" '.hooks[$e][].hooks[].command | select(endswith("/" + $n))' "$LIVE_HOME/.claude/settings.json" ;;
+    copilot) jq -r --arg e "$event" --arg n "$name" '.hooks[$e][].command | select(endswith("/" + $n))' "$LIVE_HOME/.copilot/hooks/tbv.json" ;;
+    cursor) jq -r --arg e "$event" --arg n "$name" '.hooks[$e][].command | select(endswith("/" + $n))' "$LIVE_HOME/.cursor/hooks.json" ;;
   esac | head -1 | tr -d '\r' | sed "s#^~#$LIVE_HOME#"
 }
 

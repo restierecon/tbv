@@ -19,10 +19,10 @@ payload() {
 
 approve_in() {
   local host="$1" tool="$2" event="$3" code out
-  out=$(run_hook_in "$host" "$tool" "$event" /approve-chat.sh "$(payload "$tool" "$event" "tbv approve $contract")")
+  out=$(run_hook_in "$host" "$tool" "$event" approve-chat.sh "$(payload "$tool" "$event" "tbv approve $contract")")
   code=$(sed -n "s#.*tbv approve $contract \([0-9A-Za-z-]*\).*#\1#p" <<<"$out" | head -1)
   [ -n "$code" ] || { echo "$out"; return 1; }
-  out=$(run_hook_in "$host" "$tool" "$event" /approve-chat.sh "$(payload "$tool" "$event" "tbv approve $contract $code")")
+  out=$(run_hook_in "$host" "$tool" "$event" approve-chat.sh "$(payload "$tool" "$event" "tbv approve $contract $code")")
   in_demo "$TBV/ui-approval.sh" check "$contract" >/dev/null 2>&1 || { echo "$out"; return 1; }
 }
 
@@ -31,7 +31,7 @@ rm -f "$DEMO/.git/tbv/approvals.jsonl"
 check "Copilot: the same approval flow through its prompt hook" approve_in Code copilot UserPromptSubmit
 rm -f "$DEMO/.git/tbv/approvals.jsonl"
 check "Cursor: the same approval flow through beforeSubmitPrompt" approve_in Cursor cursor beforeSubmitPrompt
-refused() { run_hook_in Code cursor beforeSubmitPrompt /approve-chat.sh "$(payload cursor beforeSubmitPrompt "tbv approve $contract")" | grep -q "works only where the message is surely yours"; }
+refused() { run_hook_in Code cursor beforeSubmitPrompt approve-chat.sh "$(payload cursor beforeSubmitPrompt "tbv approve $contract")" | grep -q "works only where the message is surely yours"; }
 check "a Cursor prompt that no Cursor window sent is refused" refused
 echo '<p>changed</p>' > "$DEMO/vault/ui/cart/prototype.html"
 unapproved() { ! in_demo "$TBV/ui-approval.sh" check "$contract" >/dev/null 2>&1; }
