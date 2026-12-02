@@ -18,7 +18,11 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
 5. Create vault/log.jsonl (empty file) and vault/stories.md containing only the
    header "# Shipped Stories" plus the line "One entry per merged slice, newest last.
    task-tree.json holds live work only." — every merged slice is harvested here and
-   then pruned from task-tree.json.
+   then pruned from task-tree.json. If FEATURES.md is missing at the repo root, create
+   it (codebase-map skill → Feature map): `# Features`, one line saying it maps every
+   feature to its code, tests and docs, and a `## project - Project setup` entry whose
+   `code:` names every top-level file and folder already tracked. Step 12 drafts an
+   existing codebase's real features.
 6. Migration — drop the retired memory layer. If vault/memory or vault/handoffs exists:
    require a clean working tree (`git status --porcelain` empty; otherwise stop and ask
    me to commit first), then `git rm -r` whichever of the two exist and commit that
@@ -109,6 +113,10 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
     - Mark what the map couldn't settle as `[TODO]`.
     - List every `[ASK USER]` item (the map's plus any divergence that needs intent) as
       a numbered question. Those questions open the first /grill.
+    Draft FEATURES.md from the map: one entry per user-visible feature, naming the
+    folders and files that implement it and their tests, and narrow the `project` entry
+    to what no feature owns. A grouping the code doesn't settle is an `[ASK USER]`
+    question. Move no files: a scattered feature is a refactor slice for later.
     Show me `.gate/graph.html`. Offer once to record any boundary I name as a rule in
     vault/architecture.json (the gate's `arch` step skips until that file exists on main).
     With `gate.crap` set: run the crap-hotspots skill

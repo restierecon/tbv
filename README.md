@@ -689,6 +689,13 @@ A shopper pays for their cart and gets an order confirmation.
   change adds that no feature covers. Files that predate the change only warn, so an
   adopted repo isn't blocked. gate.sh's `features` step runs it; this repo's CI runs it
   without a base, so every file here is mapped (this repo's map is [FEATURES.md](FEATURES.md)).
+- **In the loop.** /init-codebase creates the map (and drafts an existing codebase's
+  features from the codebase map). The grill names the feature each piece of work
+  belongs to and, on a new project, settles a folder-per-feature layout. Every slice
+  carries `feature`, which check-plan.sh checks against the map. The builder updates the
+  entry in the same diff (`FEATURES.md` is always inside the slice's scope), the reviewer
+  checks it, harvest records each story's feature, and architecture review flags
+  features spread across many folders.
 
 ## No comments
 No codebase built with this setup carries comments: no line comments, block comments,

@@ -19,7 +19,11 @@ this order, skipping what's already answered:
    what must never be? Any field that's expensive to change later?
 4. **Boundaries** — what is explicitly OUT of scope for this feature? Get a "no" list.
 5. **Existing patterns** — does the codebase already do something similar this must
-   match? (Check before asking — then confirm.)
+   match? (Check before asking — then confirm.) Name the FEATURES.md entry the work
+   belongs to, or the id of the new feature it starts. On the project's first feature,
+   settle the layout once and record it as an ADR: one folder per feature
+   (`src/<feature>/` with its own tests, `src/shared/` only for code two features use),
+   unless the framework fixes where files go.
 6. **Reversal cost** — which decisions here are one-way doors? Decide each one now,
    with the human, and record it as an ADR — no slice may carry an open human decision.
    Ask the risk questions too: what could this delete or overwrite, what can't be
