@@ -1,2 +1,2 @@
 * text=auto eol=lf
-context-firewall/tests/fixtures/** -text
+features/context-firewall/tests/fixtures/** -text
