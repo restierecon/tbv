@@ -65,6 +65,7 @@ Ship with confidence. The goal is not just to deploy — it's to deploy safely, 
 - [ ] CDN configured for static assets
 - [ ] Logging and error reporting configured
 - [ ] Health check endpoint exists and responds
+- [ ] Config checked at startup, SIGTERM drains in-flight work (deploy-readiness skill)
 
 ### Documentation
 

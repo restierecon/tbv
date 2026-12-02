@@ -65,6 +65,8 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
 - [ ] At least one failure-mode test per criterion that has one
 - [ ] Every outbound call the diff adds has a timeout; no retry on a 4xx other than 429,
       or on a write without an idempotency key (resilience skill)
+- [ ] Every config value the diff adds is checked at startup and has no default if it is
+      a secret or endpoint; no liveness check calls a dependency (deploy-readiness skill)
 - [ ] Tests are fast: each criterion proven at the lowest layer that can, at most one
       browser-driven test, no real waiting (sleep, a TTL waited out), no per-test
       rebuild of expensive setup. With gate.test.focus set, time the slice's own
