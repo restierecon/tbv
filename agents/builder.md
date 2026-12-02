@@ -55,7 +55,8 @@ with a line range, not whole.
   Where a skill suggests a comment or docstring, the no-comments rule below wins
 - Migrations are reversible: every up has a down
 - Validate at boundaries; crash loudly on impossible states — never limp on
-- Config via environment; secrets never appear in code or test fixtures
+- Config via environment, read and checked at startup so a missing value fails fast by
+  name; secrets never appear in code, images, logs or test fixtures (deploy-readiness skill)
 - New dependency = last resort: prefer stdlib/existing deps; if unavoidable, justify in
   one line in your report (Director logs it as a decision)
 - New I/O or external-call path (network, queue, subprocess, third-party API) gets one

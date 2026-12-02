@@ -100,6 +100,7 @@
     "skill:code-review-and-quality",
     "skill:context-engineering",
     "skill:debugging-and-error-recovery",
+    "skill:deploy-readiness",
     "skill:deprecation-and-migration",
     "skill:frontend-ui-engineering",
     "skill:observability",

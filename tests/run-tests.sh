@@ -1737,13 +1737,18 @@ echo '<p>v2</p>' > "$proj/vault/ui/cart-share/prototype.html"
 expect_plan "a ui_contract edited after the human approved it fails" good.json 1 "S011: NOT APPROVED vault/ui/cart-share/contract.md"
 rm -rf "$proj" "$PLANS"
 if grep -q '^tools: Read, Grep, Glob, Write$' "$ROOT/agents/planner.md"; then ok "planner keeps no shell: the Director runs check-plan.sh"; else bad "planner keeps no shell: the Director runs check-plan.sh" "tools changed"; fi
-for s in clean-diff harden-diff mutation-survivors resilience; do
+for s in clean-diff harden-diff mutation-survivors resilience deploy-readiness; do
   if grep -q "^name: $s$" "$ROOT/skills/$s/SKILL.md" 2>/dev/null; then ok "skill $s exists under its own name"; else bad "skill $s exists under its own name" "missing or misnamed"; fi
 done
 if grep -q 'resilience skill' "$ROOT/agents/builder.md" && grep -q 'resilience skill' "$ROOT/agents/reviewer.md" && grep -q 'resilience skill' "$ROOT/skills/slice-planning/SKILL.md"; then
   ok "builder, reviewer and slice-planning point outbound calls at the resilience skill"
 else
   bad "builder, reviewer and slice-planning point outbound calls at the resilience skill" "missing"
+fi
+if grep -q 'deploy-readiness skill' "$ROOT/agents/builder.md" && grep -q 'deploy-readiness skill' "$ROOT/agents/reviewer.md" && grep -q 'deploy-readiness skill' "$ROOT/skills/slice-planning/SKILL.md"; then
+  ok "builder, reviewer and slice-planning point config and startup at the deploy-readiness skill"
+else
+  bad "builder, reviewer and slice-planning point config and startup at the deploy-readiness skill" "missing"
 fi
 if grep -q 'run the clean-diff skill' "$ROOT/agents/builder.md" && grep -q 'STANDING names harden-diff, run the' "$ROOT/agents/builder.md" \
    && grep -q '^CLEANED:' "$ROOT/agents/builder.md" && grep -q '^HARDENED:' "$ROOT/agents/builder.md"; then
