@@ -20,6 +20,7 @@ def usage():
         "       codebase-graph.py impact [--rev REV] (--base REV | <file>...)\n"
         "       codebase-graph.py check --rules FILE --base REV [--rev REV]\n"
         "       codebase-graph.py features [--base REV] [--rev REV]\n"
+        "       codebase-graph.py features --paths tests|verify [--affected] [--base REV]\n"
     )
     sys.exit(2)
 
@@ -179,8 +180,14 @@ def run_check(args, rev):
 
 def run_features(args, rev):
     base = take(args, "--base")
-    if args:
+    field = take(args, "--paths")
+    scoped = "--affected" in args
+    if scoped:
+        args.remove("--affected")
+    if args or (scoped and not field) or field not in (None, "tests", "verify"):
         usage()
+    if field:
+        return features.paths(field, merge_base(base or "main", rev) if scoped else None)
     return features.check(rev, merge_base(base, rev) if base else None)
 
 

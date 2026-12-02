@@ -157,6 +157,30 @@ fi
 rm -rf "$repo"
 
 # shellcheck disable=SC2016
+repo=$(make_gate_repo '- gate.test: touch full-suite-ran
+- gate.test.focus: printf "<%s>" {}')
+mkdir -p "$repo/src/cart" "$repo/tests/cart" "$repo/src/pay" "$repo/tests/pay"
+printf '## cart - Cart\n- code: src/cart/, file.txt\n- tests: tests/cart/\n\n## pay - Pay\n- code: src/pay/\n- tests: tests/pay/\n' > "$repo/FEATURES.md"
+touch "$repo/src/cart/c.py" "$repo/tests/cart/t.py" "$repo/src/pay/p.py" "$repo/tests/pay/t.py"
+git -C "$repo" add -A && git -C "$repo" commit -q -m map
+echo wip >> "$repo/src/cart/c.py"
+status=0; out=$(cd "$repo" && "$GATE" test --affected 2>&1) || status=$?
+if [ "$status" -eq 0 ] && [ "$(cat "$repo/.gate/test.log")" = "<tests/cart/>" ] && echo "$out" | grep -q "^affected features: cart" && echo "$out" | grep -q "^FOCUSED: PASS" && [ ! -e "$repo/full-suite-ran" ]; then
+  ok "test --affected runs only the changed features' tests through gate.test.focus, never as a GATE verdict"
+else
+  bad "test --affected runs only the changed features' tests through gate.test.focus, never as a GATE verdict" "exit $status: $out"
+fi
+git -C "$repo" checkout -q src/cart/c.py
+status=0; out=$(cd "$repo" && "$GATE" test --affected 2>&1) || status=$?
+s2=0; (cd "$repo" && "$GATE" lint --affected >/dev/null 2>&1) || s2=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "no feature tests cover this change" && [ "$s2" -eq 1 ] && [ ! -e "$repo/full-suite-ran" ]; then
+  ok "test --affected with nothing to run sends the builder to the full suite, and --affected goes with test alone"
+else
+  bad "test --affected with nothing to run sends the builder to the full suite, and --affected goes with test alone" "exit $status/$s2: $out"
+fi
+rm -rf "$repo"
+
+# shellcheck disable=SC2016
 repo=$(make_gate_repo '- gate.test: echo ok
 - gate.test.focus: printf "<%s>"')
 (cd "$repo" && "$GATE" test -- one two >/dev/null 2>&1)
