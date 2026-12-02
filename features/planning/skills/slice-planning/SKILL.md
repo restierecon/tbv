@@ -94,7 +94,7 @@ two slices race on files neither one's `depends_on` protected.
 Normally run by the `planner` agent, which writes the slices as a JSON array to
 vault/plan-draft.json; the Director copies approved slices into
 vault/task-tree.json. Slice shape:
-{ "id": "S00n", "title": "Actor can ...", "so_that": "...",
+{ "id": "S00n", "title": "Actor can ...", "so_that": "...", "feature": "cart",
   "status": "todo", "depends_on": [], "auditor_triggers": [], "ui_contract": null, "acceptance_criteria": ["..."],
   "contract": {"tests": ["tests/x"], "budget": 300},
   "verify": "the command or demo that proves the criteria", "retry_count": 0,
@@ -107,6 +107,9 @@ vault/task-tree.json. Slice shape:
 controls and autonomy the slice gets, and `scope` is the minimum necessary change the
 builder must stay inside. A slice whose honest rating comes out critical is worth a
 second look: splitting off the destructive part often leaves most of the work low.
+`feature` names the FEATURES.md entry the slice belongs to (codebase-map skill → Feature
+map). A slice that starts a new feature adds its entry, so it lists `FEATURES.md` in
+`risk.scope.files`; check-plan.sh fails a feature that is neither mapped nor added.
 `contract` is what the build is held to. `tests` names the files or directories the
 slice's acceptance tests live in (plain paths, no globs, inside `risk.scope.files`): the
 tester writes them failing, `contract.sh lock` records their hash, and from then on the
