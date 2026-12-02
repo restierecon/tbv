@@ -1,9 +1,12 @@
 #!/bin/bash
 set -e
 
-SRC="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$(dirname "$0")" && pwd)"
+SRC=$(mktemp -d)
+trap 'rm -rf "$SRC"' EXIT
+"$REPO/assemble.sh" "$SRC"
 # shellcheck source=/dev/null
-[ -f "$SRC/scripts/jq-text.sh" ] && . "$SRC/scripts/jq-text.sh"
+. "$SRC/scripts/jq-text.sh"
 DEST="$HOME/.tbv"
 CLAUDE="$HOME/.claude"
 TS=$(date +%Y%m%d-%H%M%S)
@@ -23,57 +26,12 @@ want() { case "$TOOLS" in *" $1 "*) return 0 ;; esac; return 1; }
 echo "Installing tbv → $DEST"
 mkdir -p "$DEST"/{agents,scripts,skills,bin}
 
-legacy=""
-if [ -f "$CLAUDE/tbv.version" ] || { [ -f "$CLAUDE/scripts/guard.sh" ] && [ ! -L "$CLAUDE/scripts/guard.sh" ]; }; then
-  legacy="$CLAUDE/tbv-legacy.bak-$TS"
-  mkdir -p "$legacy/scripts"
-  for f in "$SRC"/scripts/*; do
-    old="$CLAUDE/scripts/$(basename "$f")"
-    if [ -e "$old" ] && [ ! -L "$old" ]; then mv "$old" "$legacy/scripts/"; fi
-  done
-  for old in context-firewall tbv.version tbv.manifest tbv.remote; do
-    if [ -e "$CLAUDE/$old" ] && [ ! -L "$CLAUDE/$old" ]; then mv "$CLAUDE/$old" "$legacy/$old"; fi
-  done
-  for old in "$CLAUDE"/bin/jq "$CLAUDE"/bin/jq.exe; do
-    if [ -f "$old" ]; then mv "$old" "$DEST/bin/"; fi
-  done
-  echo "  moved the install from ~/.claude to ~/.tbv (the old scripts and version record → ~/.claude/tbv-legacy.bak-$TS)"
-fi
-if [ -f "$CLAUDE/scripts/generate-copilot-agents.sh" ]; then
-  rm -f "$CLAUDE/scripts/generate-copilot-agents.sh"
-fi
-
 cp "$SRC/PROTOCOL.md" "$DEST/PROTOCOL.md"
-rm -f "$DEST"/agents/*.md
+rm -rf "$DEST"/agents/*.md "$DEST/scripts/codemap" "$DEST/context-firewall/firewall"
 cp "$SRC"/agents/*.md "$DEST/agents/"
-cp "$SRC"/scripts/*.sh "$SRC"/scripts/*.py "$SRC"/scripts/*.html "$SRC"/scripts/tbv "$DEST/scripts/"
-rm -f "$DEST/scripts/approve-risk.sh" "$DEST/scripts/approve-ui.sh"
-for f in approve-risk.sh approve-ui.sh; do if [ -L "$CLAUDE/scripts/$f" ]; then rm -f "$CLAUDE/scripts/$f"; fi; done
-rm -rf "$DEST/scripts/codemap"
-cp -R "$SRC/scripts/codemap" "$DEST/scripts/codemap"
-rm -rf "$DEST/scripts/codemap/__pycache__"
-chmod +x "$DEST"/scripts/*.sh "$DEST"/scripts/*.py "$DEST"/scripts/tbv
-mkdir -p "$DEST/context-firewall"
-rm -rf "$DEST/context-firewall/firewall"
-cp -R "$SRC/context-firewall/firewall" "$SRC/context-firewall/tbv.py" "$SRC/context-firewall/tbv.ps1" "$SRC/context-firewall/README.md" "$DEST/context-firewall/"
-rm -rf "$DEST/context-firewall/firewall/__pycache__" "$DEST/context-firewall/firewall/adapters/__pycache__"
+cp -R "$SRC/scripts/." "$DEST/scripts/"
+cp -R "$SRC/context-firewall" "$DEST/"
 cp -R "$SRC"/skills/* "$DEST/skills/"
-
-if [ -n "$legacy" ]; then
-  probe=$(mktemp -d)
-  ln -s "$DEST/scripts/gate.sh" "$probe/link" 2>/dev/null || true
-  if [ -L "$probe/link" ]; then
-    mkdir -p "$CLAUDE/scripts"
-    for f in "$DEST"/scripts/*; do
-      old="$CLAUDE/scripts/$(basename "$f")"
-      [ -e "$old" ] || [ -L "$old" ] || ln -s "$f" "$old"
-    done
-    echo "  ~/.claude/scripts/<script> now links to ~/.tbv/scripts/<script>, so gate lines and project hooks written before the move keep working"
-  else
-    echo "  !! this system can't link the old script paths: change ~/.claude/scripts to ~/.tbv/scripts in each project's vault/project.md and .claude/settings.json"
-  fi
-  rm -f "$probe/link"
-fi
 
 if ! command -v jq >/dev/null 2>&1; then
   echo "  jq not found — fetching jq from github.com/jqlang/jq (checksum-pinned) into $DEST/bin"
@@ -84,13 +42,6 @@ if ! command -v jq >/dev/null 2>&1; then
   fi
 fi
 
-retire() {
-  if [ -e "$1" ]; then
-    mv "$1" "$2.bak-$TS"
-    echo "  retired $1 ($3) → $2.bak-$TS"
-  fi
-}
-
 install_skills() {
   mkdir -p "$1"
   cp -R "$SRC"/skills/* "$1/"
@@ -100,11 +51,8 @@ merge_settings() {
   jq -s '
     def union($a; $b): reduce ($a + $b)[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
     def commands: [.[]?.hooks[]?.command];
-    def moved: if type == "string" then sub("^(~|\\$HOME)/\\.claude/scripts/(?<rest>(session-start|guard|vault-guard|lint|checkpoint)\\.sh$|tbv )"; "~/.tbv/scripts/\(.rest)") else . end;
-    def relocate: if type == "array" then map(if type == "object" and (.hooks | type) == "array" then .hooks |= map(if type == "object" and has("command") then .command |= moved else . end) else . end) else . end;
     .[0] as $mine | .[1] as $ours
     | if ($mine | type) != "object" then error("not an object") else $mine end
-    | if (.hooks | type) == "object" then .hooks |= map_values(relocate) else . end
     | .env = (($ours.env // {}) + (.env // {}))
     | .permissions = ((.permissions // {})
         | .deny = union(.deny // []; $ours.permissions.deny // [])
@@ -141,18 +89,6 @@ if want claude; then
     cp "$SRC/settings.json" "$CLAUDE/settings.json"
   fi
 
-  for old in init-vault harvest; do
-    if [ -f "$CLAUDE/commands/$old.md" ]; then
-      mv "$CLAUDE/commands/$old.md" "$CLAUDE/commands/$old.md.bak-$TS"
-      echo "  retired commands/$old.md (now the $old skill) → $old.md.bak-$TS"
-    fi
-  done
-  if [ -d "$CLAUDE/skills/init-vault" ]; then
-    mv "$CLAUDE/skills/init-vault" "$CLAUDE/init-vault-skill.bak-$TS"
-    echo "  retired skills/init-vault (renamed /init-codebase) → init-vault-skill.bak-$TS"
-  fi
-  retire "$CLAUDE/agents/scribe.md" "$CLAUDE/scribe-agent.md" "vault memory layer dropped"
-  retire "$CLAUDE/skills/compaction" "$CLAUDE/compaction-skill" "vault memory layer dropped"
   "$DEST/scripts/generate-agents.sh" claude "$CLAUDE/agents" >/dev/null
   install_skills "$CLAUDE/skills"
   claude_status="protocol → ~/.claude/CLAUDE.md, agents → ~/.claude/agents/, skills → ~/.claude/skills/, hooks and permissions → ~/.claude/settings.json"
@@ -160,7 +96,6 @@ fi
 
 copilot_status="not selected (TBV_TOOLS leaves it out)"
 if want copilot; then
-  retire "$HOME/.copilot/agents/scribe.agent.md" "$HOME/.copilot/scribe-agent.md" "vault memory layer dropped"
   "$DEST/scripts/generate-agents.sh" copilot >/dev/null
   install_skills "$HOME/.copilot/skills"
   copilot_status="agents → ~/.copilot/agents/, skills → ~/.copilot/skills/, hooks SKIPPED (install jq, re-run)"
@@ -190,10 +125,6 @@ if want copilot; then
         }
       }' > "$hooks_tmp"
     copilot_hooks="$HOME/.copilot/hooks/tbv.json"
-    if [ -f "$copilot_hooks" ] && grep -qF '/.claude/scripts/' "$copilot_hooks" && ! grep -qF '/.tbv/scripts/' "$copilot_hooks"; then
-      mv "$copilot_hooks" "$copilot_hooks.bak-$TS"
-      echo "  replaced ~/.copilot/hooks/tbv.json, which still ran the scripts from ~/.claude (old file → tbv.json.bak-$TS)"
-    fi
     if [ -f "$copilot_hooks" ] && ! cmp -s "$hooks_tmp" "$copilot_hooks"; then
       mv "$hooks_tmp" "$copilot_hooks.new-$TS"
       echo "  !! existing ~/.copilot/hooks/tbv.json kept. Merge hooks from tbv.json.new-$TS manually."
@@ -206,7 +137,6 @@ fi
 
 cursor_status="not detected (re-run with CURSOR=1 to set it up anyway)"
 if want cursor; then
-  retire "$HOME/.cursor/agents/scribe.md" "$HOME/.cursor/scribe-agent.md" "vault memory layer dropped"
   "$DEST/scripts/generate-agents.sh" cursor >/dev/null
   install_skills "$HOME/.cursor/skills"
   if command -v jq >/dev/null 2>&1; then
@@ -227,11 +157,6 @@ if want cursor; then
       }
     }' > "$hooks_tmp"
     cursor_hooks="$HOME/.cursor/hooks.json"
-    if [ -f "$cursor_hooks" ] \
-       && jq -e --arg old "$CLAUDE/scripts/" '[.hooks[]?[]?.command] | length > 0 and all(.[]; type == "string" and startswith($old))' "$cursor_hooks" >/dev/null 2>&1; then
-      mv "$cursor_hooks" "$cursor_hooks.bak-$TS"
-      echo "  replaced ~/.cursor/hooks.json, which still ran the scripts from ~/.claude (old file → hooks.json.bak-$TS)"
-    fi
     if [ -f "$cursor_hooks" ] && ! cmp -s "$hooks_tmp" "$cursor_hooks"; then
       mv "$hooks_tmp" "$cursor_hooks.new-$TS"
       echo "  !! existing ~/.cursor/hooks.json kept. Merge hooks from hooks.json.new-$TS manually."
@@ -262,7 +187,7 @@ if "$DEST/scripts/tbv" config >/dev/null 2>&1; then
 else
   echo "Context firewall: installed but inactive — needs Python 3.8+ on PATH (python3, python or py -3). Shell output passes through unchanged."
 fi
-if version=$("$DEST/scripts/harness.sh" stamp "$SRC" 2>/dev/null); then
+if version=$("$DEST/scripts/harness.sh" stamp "$REPO" 2>/dev/null); then
   echo "Version: $version — '~/.tbv/scripts/tbv version' shows whether it is current; '~/.tbv/scripts/tbv update' pulls and reinstalls. Sessions are told when it falls behind."
 else
   echo "Version: not recorded (git is needed to stamp the install); update checks are off."
@@ -276,4 +201,4 @@ command -v ruff >/dev/null 2>&1     || echo "  ruff (python lint loop): pip inst
 echo ""
 echo "Next: open any project in Claude Code, Cursor or Copilot and run the init-codebase skill (/init-codebase)."
 echo "Copilot cloud agent: run ~/.tbv/scripts/cloud-agent.sh in the project and commit what it writes."
-echo "First feature: run /grill before decomposing. Dial starts at supervised — earn semi via evals/."
+echo "First feature: run /grill before decomposing. Dial starts at supervised — earn semi via features/learning-loop/evals/."
