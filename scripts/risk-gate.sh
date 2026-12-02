@@ -215,11 +215,23 @@ append_only() {
   return "$status"
 }
 
-mutation_configured() {
+gate_setting() {
   local value
   [ -f "$project" ] || return 1
-  value=$(sed -n 's/^[-*][[:space:]]*gate\.mutation:[[:space:]]*//p' "$project" | head -1 | tr -d '\r`')
-  [ -n "$value" ] && [ "$value" != "none" ]
+  value=$(sed -n "s/^[-*][[:space:]]*gate\.$1:[[:space:]]*//p" "$project" | head -1 | tr -d '\r')
+  value="${value#\`}"
+  value="${value%\`}"
+  [ -n "$value" ] && [ "$value" != "none" ] && printf '%s\n' "$value"
+}
+
+ci_status() {
+  local cmd="$1" sha out
+  sha=$(git -C "$root" rev-parse "slice/$2" 2>/dev/null) || { echo "no slice/$2 branch"; return; }
+  if out=$(cd "$root" && bash -c "${cmd//\{sha\}/$sha}" 2>&1); then
+    echo PASS
+  else
+    echo "gate.ci did not report every job green at slice/$2 ($(git -C "$root" rev-parse --short "$sha")): $(printf '%s\n' "$out" | grep -m1 . | cut -c1-160) — push the branch and wait for its CI; pending is not green"
+  fi
 }
 
 out_of_scope() {
@@ -361,7 +373,9 @@ evaluate_controls() {
     | if $c == "gate" then
         (last_ev("gate") as $g
          | if $g == null then "MISSING gate: no gate verdict logged at patch_id \($p)"
-           elif $g.verdict == "PASS" then "OK gate PASS" else "MISSING gate: latest verdict \($g.verdict)" end)
+           elif $g.verdict != "PASS" then "MISSING gate: latest verdict \($g.verdict)"
+           elif .receipt != "PASS" then "MISSING gate: no gate.sh receipt of a PASS at patch_id \($p) — run gate.sh with no arguments on a clean checkout of slice/\($id)"
+           else "OK gate PASS" end)
       elif $c == "reviewer" then
         (last_ev("reviewer") as $r
          | if $r == null then "MISSING reviewer: no reviewer verdict logged at patch_id \($p)"
@@ -380,6 +394,8 @@ evaluate_controls() {
          | if $a == null then "MISSING auditor: no auditor verdict logged at patch_id \($p)"
            elif ($a.verdict | IN("CLEARED", "CLEARED-WITH-FINDINGS")) then "OK auditor \($a.verdict)"
            else "MISSING auditor: latest verdict \($a.verdict)" end)
+      elif $c == "ci" then
+        if .ci == "PASS" then "OK ci green at the slice tip" else "MISSING ci: \(.ci)" end
       elif $c == "full-model" then "OK full-model (enforced when the builder spawns)"
       elif $c == "human-approval" then
         (last_appr("merge") as $a
@@ -477,11 +493,16 @@ cmd_check() {
   controls=$(jqlib 'controls($c; $t)' -c -n --arg c "$eclass" --argjson t "$triggers")
   [ "$stage" = build ] && controls=$(jq -c 'map(select(. == "authorization" or . == "full-model"))' <<<"$controls")
 
-  local mutation=false
-  mutation_configured && mutation=true
+  local mutation=false receipt="" ci="" ci_cmd
+  gate_setting mutation >/dev/null && mutation=true
+  if [ "$stage" = merge ] && ci_cmd=$(gate_setting ci); then
+    controls=$(jq -c '. + ["ci"]' <<<"$controls")
+    ci=$(ci_status "$ci_cmd" "$id")
+  fi
+  [ -n "$patch" ] && receipt=$(cut -d' ' -f1 "$common/tbv/gate/$patch" 2>/dev/null)
   lines=$(jq -n --argjson events "$events" --argjson ledger "$ledger_json" --argjson controls "$controls" \
-    --arg patch "$patch" --arg hash "$hash" --arg id "$id" --argjson mutation "$mutation" \
-    '{events: $events, ledger: $ledger, controls: $controls, patch: $patch, hash: $hash, id: $id, mutation: $mutation}' | evaluate_controls)
+    --arg patch "$patch" --arg hash "$hash" --arg id "$id" --argjson mutation "$mutation" --arg receipt "$receipt" --arg ci "$ci" \
+    '{events: $events, ledger: $ledger, controls: $controls, patch: $patch, hash: $hash, id: $id, mutation: $mutation, receipt: $receipt, ci: $ci}' | evaluate_controls)
   local done_list=() missing=()
   while IFS= read -r l; do
     [ -n "$l" ] || continue

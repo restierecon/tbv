@@ -72,10 +72,17 @@ Create a rules file that persists across sessions. This is the highest-leverage 
 ```
 
 **Equivalent files for other tools:**
-- `.cursorrules` or `.cursor/rules/*.md` (Cursor)
+- `.cursor/rules/*.mdc` (Cursor; the single `.cursorrules` file is deprecated)
 - `.windsurfrules` (Windsurf)
 - `.github/copilot-instructions.md` (GitHub Copilot)
-- `AGENTS.md` (OpenAI Codex)
+- `AGENTS.md` (read by Codex, Cursor and GitHub Copilot)
+
+**In a vault-tracked project running the Autonomous Engineering Protocol**, these files
+are already laid out (init-codebase skill). The protocol lives in `~/.claude/CLAUDE.md`
+for Claude Code and in a marked block of the project's AGENTS.md for Cursor and Copilot,
+which `agents-md.sh` keeps current. Project specifics go above that block and, for
+Claude Code, in a project CLAUDE.md holding nothing else. Gate commands live in
+vault/project.md. Add conventions there; never paste the protocol into a project file.
 
 ### Level 2: Specs and Architecture
 

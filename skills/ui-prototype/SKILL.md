@@ -78,8 +78,12 @@ you write counts as it. The human runs, in their own terminal:
 
     ~/.tbv/scripts/tbv approve vault/ui/<feature-slug>/contract.md
 
-It refuses inside an agent's shell or without a TTY, shows the contract and every file
-in the folder, and records your y/n decision in `.git/tbv/approvals.jsonl`,
+or sends `tbv approve vault/ui/<feature-slug>/contract.md` as a chat message in Claude
+Code, Cursor or VS Code, then `tbv approve|reject <contract path> <code>` with the code
+it shows. A prompt hook handles those messages before you see them: don't type them,
+run approve-chat.sh, or echo a code back. The terminal command refuses inside an
+agent's shell or without a TTY. Either way the human sees the contract and the folder,
+and the decision goes into `.git/tbv/approvals.jsonl`,
 bound to a hash of the whole folder (contract, prototype, screenshots). guard.sh blocks
 any agent from running it or writing that ledger.
 - Before asking: everything is final, screenshots included. Any later change to any

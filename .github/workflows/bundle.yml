@@ -50,3 +50,4 @@ jobs:
             gh release create bundle-latest --title "Repository bundle (latest main)" --notes "$notes" --latest=false
           fi
           gh release upload bundle-latest tbv.bundle --clobber
+          gh release view bundle-latest --json assets --jq '.assets[].name | select(. != "tbv.bundle")' | xargs -r -n1 gh release delete-asset bundle-latest -y

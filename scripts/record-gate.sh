@@ -31,11 +31,12 @@ case "$verdict" in
      esac ;;
 esac
 
-line="" args=()
+line="" patch="" args=()
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] || usage
   case "$1" in
     --gate-line) line="$2" ;;
+    --patch-id) patch="$2"; args+=("$1" "$2") ;;
     *) args+=("$1" "$2") ;;
   esac
   shift 2
@@ -54,6 +55,12 @@ fi
 
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "not inside a git repo"
 root=$(dirname "$common")
+
+if [ "$gate" = automated ] && [ "$verdict" = PASS ]; then
+  [ -n "$patch" ] || die "an automated PASS needs the gate line (--gate-line) or --patch-id it was given at"
+  receipt=$(cat "$common/tbv/gate/$patch" 2>/dev/null)
+  [ "${receipt%% *}" = PASS ] || die "no gate.sh receipt of a PASS at patch_id $patch — run gate.sh with no arguments on a clean checkout of the slice; a pasted line is not evidence"
+fi
 tree="$root/vault/task-tree.json"
 [ -f "$tree" ] || die "no vault/task-tree.json — run /init-codebase"
 jq -e --arg id "$id" '[.slices[]? | select(.id == $id)] | length == 1' "$tree" >/dev/null 2>&1 \

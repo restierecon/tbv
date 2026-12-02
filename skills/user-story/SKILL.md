@@ -33,13 +33,13 @@ Then [the one expected outcome — matches "so that"]
 ## Helpers
 - `template.md` — blank fill-in stub.
 - `examples/sample.md` — good, bad, and split-needed stories.
-- `scripts/user-story-template.py` — prints a filled Markdown stub from
-  `--persona/--action/--outcome`, e.g.
-  `python3 scripts/user-story-template.py --persona "trial user" --action "log in with Google" --outcome "access the app without a new password"`
+- `~/.tbv/skills/user-story/scripts/user-story-template.py` — prints a filled
+  Markdown stub from `--persona/--action/--outcome` (`python` on Windows), e.g.
+  `python3 ~/.tbv/skills/user-story/scripts/user-story-template.py --persona "trial user" --action "log in with Google" --outcome "access the app without a new password"`
 
 ## In this workflow
 This produces exactly the fields slice-planning needs: title ("Actor can...") and
-`so_that` come straight from the Use Case; Gherkin scenarios become
+`so_that` come straight from the story's persona, action and outcome; Gherkin scenarios become
 `acceptance_criteria` entries (one bullet per Given/When/Then group). Write the
 story before calling slice-planning, not after — a slice whose `so_that` you can't
 state as real user motivation isn't a slice yet.
@@ -53,6 +53,6 @@ so that I can access the app without creating a new password
 Scenario: First-time trial user logs in via Google OAuth
 Given I am on the login page
 and Given I have a Google account
-When I click "Sign in with Google" and authorize
-Then I am logged in and redirected to onboarding
+When I authorize the app on Google's consent screen
+Then I land on onboarding, signed in
 ```

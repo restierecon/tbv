@@ -141,7 +141,7 @@ vault_project() {
   [ -d "$(dirname "$common")/vault" ]
 }
 
-HUMAN_ONLY_MSG="BLOCKED: approvals and the risk policy are human-only. A human runs ~/.tbv/scripts/tbv approve in their own terminal (or sends tbv approve <ID> as a chat message, which a hook handles before you see it), never through an agent, and edits vault/risk-policy.json themselves. Tell the human what needs their decision and continue with other work."
+HUMAN_ONLY_MSG="BLOCKED: approvals and the risk policy are human-only. A human runs ~/.tbv/scripts/tbv approve in their own terminal (or sends tbv approve <ID> as a chat message, which a hook handles before you see it), never through an agent, and edits vault/risk-policy.json themselves. Gate receipts in .git/tbv/gate come only from running gate.sh. Tell the human what needs their decision and continue with other work."
 
 human_only_path() {
   echo "$1" | lower | grep -qE '(^|/)vault/risk-policy\.json$|(^|/)\.git/(tbv|skeletoncrew-vault-guard)(/|$)'

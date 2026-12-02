@@ -48,7 +48,7 @@
     {
       "id": "gate",
       "label": "Gate",
-      "description": "The Director runs gate.sh once at the builder's SHA: lint, types, tests, build, CRAP, mutation, markers, comments, scope, contract, arch.",
+      "description": "The Director runs gate.sh once, with no arguments, on a clean checkout at the builder's SHA: lint, types, tests, build, CRAP, mutation, markers, skips, comments, scope, contract, arch. Only that run ends GATE: and writes the receipt the record and the merge check need.",
       "uses": ["script:gate.sh", "script:contract.sh", "script:record-gate.sh", "script:crap-score.py", "script:mutation-report.py", "script:find-comments.sh", "script:codebase-graph.py", "skill:test-speed", "skill:crap-hotspots", "skill:mutation-survivors"],
       "next": ["review", {"to": "build", "label": "FAIL → builder"}]
     },
@@ -70,7 +70,7 @@
     {
       "id": "merge",
       "label": "Merge",
-      "description": "land-slice.sh: risk check at the current patch-id (with any human approvals), conflict check, squash-merge, tag, log the merge, delete the branch.",
+      "description": "land-slice.sh: risk check at the current patch-id (gate receipt, any human approvals, and gate.ci green at the slice tip when the grill set it), conflict check, squash-merge, tag, log the merge, delete the branch.",
       "uses": ["script:land-slice.sh", "script:risk-gate.sh", "script:log-event.sh", "skill:git-workflow-and-versioning"],
       "next": ["harvest"]
     },
@@ -100,10 +100,12 @@
     "skill:code-review-and-quality",
     "skill:context-engineering",
     "skill:debugging-and-error-recovery",
+    "skill:deploy-readiness",
     "skill:deprecation-and-migration",
     "skill:frontend-ui-engineering",
-    "skill:observability-and-instrumentation",
+    "skill:observability",
     "skill:performance-optimization",
+    "skill:resilience",
     "skill:shipping-and-launch"
   ]
 }

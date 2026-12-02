@@ -14,7 +14,8 @@ end-to-end path that makes one piece of user-visible behavior real.
    actor's words, never the implementation ("so that I don't lose my draft", not
    "so that we persist to localStorage"). Title plus `so_that` is the user story the
    slice ships as; a slice whose `so_that` you can only state as "so that the system
-   works" has no user-visible value and is probably a layer, not a slice.
+   works" has no user-visible value and is probably a layer, not a slice. The
+   user-story skill has the format and Gherkin criteria when a story needs work.
 2. Touches every layer that behavior needs (DB + API + UI + tests as applicable)
 3. Testable and demonstrable with NO other slice complete
 
@@ -38,8 +39,16 @@ this is what `depends_on` should encode, not just "did it get planned first."
 ## Instrumentation
 If the slice adds a new I/O or external-call path (network, queue, subprocess,
 third-party API) that will run in production, add an explicit acceptance criterion
-for it: "logs entry/exit with a correlation ID" or equivalent. Observability is not
-an afterthought slice — it ships with the behavior it observes.
+for it: "logs one `<event>` event with the request ID, outcome and duration"
+(observability skill). Observability is not an afterthought slice — it ships with the
+behavior it observes.
+
+The same slice carries a criterion for what happens when that call fails: "when
+<dependency> is down or slow, <user-visible outcome>" (resilience skill). If the grill
+didn't settle that outcome, it is an OPEN QUESTION, not a guess.
+
+A slice that adds a config value or secret carries a criterion like "startup fails
+with an error naming `<VARIABLE>` when it is unset" (deploy-readiness skill).
 
 ## UI slices
 A slice that renders any part of an approved UI contract (ui-prototype skill) sets

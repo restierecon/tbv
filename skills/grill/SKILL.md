@@ -30,13 +30,18 @@ this order, skipping what's already answered:
    none / minor / major (ui-prototype skill). Anything but none: run that skill now —
    contract, prototype, the human's `tbv approve` — before you stop. Layout,
    hierarchy, states and copy are settled there, not by a builder.
-8. **Human-judgment sweep** — before stopping, check for anything a builder would have
+8. **Where it must run** — only when vault/project.md has no `gate.ci` line yet: does
+   the project have CI that must be green before a slice lands (other operating
+   systems, devices, a cloud)? Assume none of them. Yes → ask for a command that exits
+   0 only when every required job passed at a commit, with `{sha}` where the commit
+   goes, and record `- gate.ci: <command>`; no → record `- gate.ci: none`. Commit it.
+9. **Human-judgment sweep** — before stopping, check for anything a builder would have
    to ask about: UX wording/layout calls, money, deleting user data, schema choices.
    Every slice this spec produces runs autonomously, so the answer has to be here.
 
 ## Stopping rule
 Stop when a new question would not change the slice plan, item 7's contract (if any)
-is approved, and item 8 finds nothing.
+is approved, item 8 is recorded, and item 9 finds nothing.
 Typically 5-10 questions. Grilling is mandatory for all work, but scale it: a one-slice
 bugfix gets one confirming question (expected behavior + what must not change).
 

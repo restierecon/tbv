@@ -14,7 +14,7 @@ The gate's `mutation` step blocks a slice only for mutants on lines its diff add
 fails under `gate.mutation.min` (default 80%). It always lists the survivors, even on a
 pass. Survivors outside the diff are planned work: found here, fixed in their own slices.
 
-Under Cursor or Copilot without a skill loader, read this file from
+If your tool didn't load this skill, read this file from
 `~/.tbv/skills/mutation-survivors/SKILL.md`; everything it asks for is gate.sh and files.
 
 ## 1. Measure — in a subagent, so the full mutant list stays out of your context

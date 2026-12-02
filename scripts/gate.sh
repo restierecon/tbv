@@ -33,8 +33,8 @@ setting() {
   printf '%s\n' "${value%\`}"
 }
 
-known="lint types test build a11y crap mutation markers comments scope contract arch"
-steps=() targets=() focused=0
+known="lint types test build a11y crap mutation markers skips comments scope contract arch features"
+steps=() targets=() focused=0 full=0
 while [ $# -gt 0 ]; do
   if [ "$1" = "--" ]; then
     focused=1; shift; targets=("$@"); break
@@ -47,7 +47,10 @@ if [ "$focused" -eq 1 ]; then
   focus=$(setting 'test\.focus')
   [ -n "$focus" ] || { echo "gate.sh: no gate.test.focus in vault/project.md — add one (e.g. - gate.test.focus: pytest -q {}), or run gate.sh test for the full suite" >&2; exit 1; }
 fi
-[ ${#steps[@]} -eq 0 ] && read -ra steps <<< "$known"
+if [ ${#steps[@]} -eq 0 ]; then
+  full=1
+  read -ra steps <<< "$known"
+fi
 for step in "${steps[@]}"; do
   case " $known " in
     *" $step "*) ;;
@@ -109,7 +112,12 @@ fi
 
 logdir="$top/.gate"
 mkdir -p "$logdir"
-failed=()
+failed=() skipped=()
+
+skip() {
+  skipped+=("$1")
+  echo "$1 SKIP ($2)"
+}
 
 gates_dir="${GATE_WORKERS_DIR:-${TMPDIR:-/tmp}/tbv-gates-$(id -u)}"
 store="$(git -C "$top" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/tbv-gate"
@@ -392,6 +400,21 @@ mutation_touched() {
     }' "$1" "$2"
 }
 
+test_path='(^|/)(tests?|__tests__|specs?)/|(^|/)test_[^/]*$|[._-](test|spec)s?\.[^/]+$|Tests?\.[^/]+$'
+skip_marker='(^|[^A-Za-z0-9_.])(it|test|describe|context|suite)\.(skip|only|todo)[[:space:]]*\(|(^|[^A-Za-z0-9_.])(xit|xtest|xdescribe|xcontext|fit|ftest|fdescribe|fcontext)[[:space:]]*\(|@pytest\.mark\.(skip|xfail)([^A-Za-z0-9_]|$)|pytest\.skip[[:space:]]*\(|@unittest\.(skip|expectedFailure)|\.skipTest[[:space:]]*\(|(^|[^A-Za-z0-9_])t\.Skip(f|Now)?[[:space:]]*\(|#\[ignore|@(Disabled|Ignore)([^A-Za-z0-9_]|$)|\[(Ignore|Fact\(.*Skip[[:space:]]*=)'
+
+weakened_tests() {
+  {
+    git -C "$top" diff -M --diff-filter=D --name-only "$1...HEAD" -- . ':(exclude)vault' \
+      | grep -E "$test_path" | sed 's/$/: deleted/'
+    git -C "$top" diff -U0 "$1...HEAD" -- . ':(exclude)vault' | SKIP_MARKER="$skip_marker" awk '
+      BEGIN       { re = ENVIRON["SKIP_MARKER"] }
+      /^\+\+\+ / { f = substr($0, 7); next }
+      /^@@/       { match($0, /\+[0-9]+/); n = substr($0, RSTART + 1, RLENGTH - 1); next }
+      /^\+/       { t = substr($0, 2); if (t ~ re) print f ":" n ": " t; n++ }'
+  } | { if [ -n "$2" ]; then grep -Ev -- "$2"; else cat; fi; }
+}
+
 with_targets() {
   local quoted
   quoted=$(printf '%q ' "${targets[@]}")
@@ -406,7 +429,7 @@ for step in "${steps[@]}"; do
   if [ "$step" = "markers" ]; then
     base="${GATE_BASE:-main}"
     if ! git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
-      echo "markers SKIP (no $base branch to diff against; set GATE_BASE)"
+      skip markers "no $base branch to diff against; set GATE_BASE"
       continue
     fi
     found=$(added_markers "$base")
@@ -419,10 +442,26 @@ for step in "${steps[@]}"; do
     fi
     continue
   fi
+  if [ "$step" = "skips" ]; then
+    base="${GATE_BASE:-main}"
+    if ! git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
+      skip skips "no $base branch to diff against; set GATE_BASE"
+      continue
+    fi
+    found=$(weakened_tests "$base" "$(setting 'skips\.allow')")
+    if [ -z "$found" ]; then
+      echo "skips PASS"
+    else
+      failed+=("skips")
+      echo "skips FAIL — the diff against $base skips, focuses or deletes tests, so a green suite would not run them (a human adds a reviewed one to gate.skips.allow):"
+      echo "$found" | head -"$EXCERPT_LINES" | while IFS= read -r line; do echo "  $line"; done
+    fi
+    continue
+  fi
   if [ "$step" = "comments" ]; then
     base="${GATE_BASE:-main}"
     if ! git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
-      echo "comments SKIP (no $base branch to diff against; set GATE_BASE)"
+      skip comments "no $base branch to diff against; set GATE_BASE"
       continue
     fi
     found=$("$(dirname "$0")/find-comments.sh" --base "$base")
@@ -440,7 +479,7 @@ for step in "${steps[@]}"; do
     status=$?
     case "$status" in
       0) echo "scope PASS — $result" ;;
-      3) echo "scope SKIP ($result)" ;;
+      3) skip scope "$result" ;;
       *)
         failed+=("scope")
         echo "scope FAIL — $(echo "$result" | head -1)"
@@ -453,7 +492,7 @@ for step in "${steps[@]}"; do
     status=$?
     case "$status" in
       0) echo "contract PASS — $result" ;;
-      3) echo "contract SKIP ($result)" ;;
+      3) skip contract "$result" ;;
       *)
         failed+=("contract")
         echo "contract FAIL — $(echo "$result" | head -1)"
@@ -464,11 +503,11 @@ for step in "${steps[@]}"; do
   if [ "$step" = "arch" ]; then
     base="${GATE_BASE:-main}"
     if ! git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
-      echo "arch SKIP (no $base branch to diff against; set GATE_BASE)"
+      skip arch "no $base branch to diff against; set GATE_BASE"
       continue
     fi
     if ! git -C "$top" cat-file -e "$base:vault/architecture.json" 2>/dev/null; then
-      echo "arch SKIP (no vault/architecture.json on $base)"
+      skip arch "no vault/architecture.json on $base"
       continue
     fi
     py=python3
@@ -485,23 +524,41 @@ for step in "${steps[@]}"; do
     fi
     continue
   fi
+  if [ "$step" = "features" ]; then
+    base="${GATE_BASE:-main}"
+    py=python3
+    command -v "$py" >/dev/null 2>&1 && "$py" -c pass >/dev/null 2>&1 || py=python
+    args=()
+    git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null && args=(--base "$base")
+    result=$("$py" "$GATE_DIR/codebase-graph.py" features "${args[@]}" 2>&1)
+    status=$?
+    case "$status" in
+      0) echo "features PASS — ${result#PASS }" ;;
+      3) skip features "no FEATURES.md (codebase-map skill → Feature map)" ;;
+      *)
+        failed+=("features")
+        echo "features FAIL — $(echo "$result" | head -1 | sed 's/^FAIL //')"
+        echo "$result" | sed 1d | head -"$EXCERPT_LINES" | while IFS= read -r line; do echo "$line"; done ;;
+    esac
+    continue
+  fi
   if [ "$step" = "crap" ]; then
     cmd=$(setting crap)
     if [ -z "$cmd" ]; then
-      echo "crap SKIP (no gate.crap in vault/project.md)"
+      skip crap "no gate.crap in vault/project.md"
       continue
     fi
     if [ "$cmd" = "none" ]; then
-      echo "crap SKIP (gate.crap: none)"
+      skip crap "gate.crap: none"
       continue
     fi
     base="${GATE_BASE:-main}"
     if ! git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
-      echo "crap SKIP (no $base branch to diff against; set GATE_BASE)"
+      skip crap "no $base branch to diff against; set GATE_BASE"
       continue
     fi
     case " ${failed[*]} " in
-      *" test "*) echo "crap SKIP (test failed — coverage is stale)"; continue ;;
+      *" test "*) skip crap "test failed — coverage is stale"; continue ;;
     esac
     log="$logdir/crap.log"
     run_step crap "$cmd" "$log"
@@ -536,20 +593,20 @@ for step in "${steps[@]}"; do
   if [ "$step" = "mutation" ]; then
     cmd=$(setting mutation)
     if [ -z "$cmd" ]; then
-      echo "mutation SKIP (no gate.mutation in vault/project.md)"
+      skip mutation "no gate.mutation in vault/project.md"
       continue
     fi
     if [ "$cmd" = "none" ]; then
-      echo "mutation SKIP (gate.mutation: none)"
+      skip mutation "gate.mutation: none"
       continue
     fi
     base="${GATE_BASE:-main}"
     if ! git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
-      echo "mutation SKIP (no $base branch to diff against; set GATE_BASE)"
+      skip mutation "no $base branch to diff against; set GATE_BASE"
       continue
     fi
     case " ${failed[*]} " in
-      *" test "*) echo "mutation SKIP (test failed — mutants would be judged against a red suite)"; continue ;;
+      *" test "*) skip mutation "test failed — mutants would be judged against a red suite"; continue ;;
     esac
     added_lines "$base" > "$logdir/mutation.touched"
     sed 's/:[0-9]*$//' "$logdir/mutation.touched" | sort -u > "$logdir/mutation.files"
@@ -590,7 +647,7 @@ for step in "${steps[@]}"; do
     cmd=$(setting "$step")
   fi
   if [ "$cmd" = "none" ]; then
-    echo "$step SKIP (gate.$step: none)"
+    skip "$step" "gate.$step: none"
     continue
   fi
   if [ -z "$cmd" ]; then
@@ -599,7 +656,7 @@ for step in "${steps[@]}"; do
       echo "test FAIL (no gate.test in vault/project.md — add the test command, or gate.test: none for a project with no tests)"
       continue
     fi
-    echo "$step SKIP (no gate.$step in vault/project.md)"
+    skip "$step" "no gate.$step in vault/project.md"
     continue
   fi
   log="$logdir/$step.log"
@@ -633,9 +690,21 @@ if git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
   patch_id=$(git -C "$top" diff "$base...HEAD" -- . ':(exclude)vault' | git patch-id --stable | cut -d' ' -f1)
 fi
 at="sha=$sha patch_id=${patch_id:-none}"
-if [ ${#failed[@]} -eq 0 ]; then
-  echo "GATE: PASS @ $at"
-  exit 0
+[ ${#skipped[@]} -gt 0 ] && at="$at skipped=$(IFS=,; echo "${skipped[*]}")"
+verdict=PASS status=0
+[ ${#failed[@]} -gt 0 ] && verdict="FAIL (${failed[*]})" status=1
+
+if [ "$full" -eq 0 ] || [ -n "$dirty" ]; then
+  why="only ${steps[*]}"
+  [ "$full" -eq 1 ] && why="every step"
+  [ -n "$dirty" ] && why="$why, with uncommitted changes"
+  echo "STEPS: $verdict — $why, not a gate verdict; gate.sh with no arguments on a clean checkout gives one"
+  exit "$status"
 fi
-echo "GATE: FAIL (${failed[*]}) @ $at"
-exit 1
+
+if [ -n "$patch_id" ]; then
+  receipts="$(git -C "$top" rev-parse --path-format=absolute --git-common-dir)/tbv/gate"
+  mkdir -p "$receipts" && echo "${verdict%% *} $(git -C "$top" rev-parse HEAD)" > "$receipts/$patch_id"
+fi
+echo "GATE: $verdict @ $at"
+exit "$status"

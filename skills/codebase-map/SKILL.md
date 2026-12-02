@@ -22,6 +22,8 @@ before you build.
   regression risk.
 - `python3 ~/.tbv/scripts/codebase-graph.py check --rules <file> --base main` reports
   the architecture violations HEAD adds over the base. gate.sh's `arch` step runs it.
+- `python3 ~/.tbv/scripts/codebase-graph.py features [--base main]` checks
+  `FEATURES.md` (Feature map below). gate.sh's `features` step runs it.
 
 ## What it reads (any repo)
 - **Every tracked text file is a node.** These are skipped and counted:
@@ -146,3 +148,26 @@ End with one suggested next step.
   (a shallow clone), it warns and compares against the base tip.
 - **Zone edges:** edges with both ends inside both zones are ignored, so `src/** ↛
   src/legacy/**` and `src/legacy/** ↛ src/**` both work.
+
+## Feature map (FEATURES.md, committed)
+The generated map shows structure; `FEATURES.md` says which feature owns it. Read it
+before searching for where a behaviour lives.
+```markdown
+## checkout - Checkout
+A shopper pays for their cart and gets an order confirmation.
+- code: src/checkout/
+- tests: tests/checkout/
+- docs: docs/checkout.md
+- uses: cart, payments
+```
+- **Lines:** `code:`, `tests:`, `docs:` take comma-separated paths. A folder ends in
+  `/`, `*` stays in one folder, `**` crosses folders, and `README.md#section` points at a
+  section. `uses:` names other feature ids.
+- **Coverage:** every tracked file outside `vault/` belongs to at least one feature.
+  Repo-wide files go in a `project` entry, and code several features use in `shared`.
+- **The check fails** on a heading that isn't `## <lowercase-id> - <Name>`, an unknown
+  `- <word>:` line, a duplicate id, an entry with no paths, a path that matches nothing,
+  a `uses` naming an unknown feature, and a file the change adds that no feature covers.
+  Files older than the change only warn.
+- **Keep it true in the same change:** a slice that adds, moves or deletes files edits
+  the feature's entry in the same commit.

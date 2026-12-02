@@ -95,8 +95,8 @@ score. Load the risk-gate skill for the rubric, reassessment and approval steps.
   `scope` step fails a diff outside `risk.scope.files`. An unrecorded, changed or missing
   assessment fails closed.
 - Human approvals come only from `~/.tbv/scripts/tbv approve`, run by a human
-  in their own terminal or typed by them as a chat message in Claude Code (a hook
-  handles it before you see it). You cannot approve, and never try to: no agent may write
+  in their own terminal or typed by them as a chat message in Claude Code, Cursor or VS
+  Code (a hook handles it before you see it). You cannot approve, and never try to: no agent may write
   `.git/tbv/approvals.jsonl` or `vault/risk-policy.json`. Ask once via
   pending-review.md and continue with non-dependent slices.
 - Hazards are re-derived from the diff at merge: a path or added line that matches a
@@ -114,7 +114,13 @@ score. Load the risk-gate skill for the rubric, reassessment and approval steps.
    included: locked tests untouched, diff within budget), each criterion names its
    test, a CLEANED line (clean-diff skill) and, with auditor_triggers, a HARDENED line
    (harden-diff skill). A claim, not evidence: gates 2-3 verify it
-2. Automated: you run `gate.sh` once, in the slice's checkout, at the builder's SHA.
+2. Automated: you run `gate.sh` once, with no arguments, in the slice's clean checkout,
+   at the builder's SHA. Only that run ends `GATE:` and writes the receipt that
+   record-gate.sh and the merge check require; named steps or a dirty tree end `STEPS:`,
+   which is never a verdict. A `skipped=` list on the line names steps that proved
+   nothing: the reviewer needs other proof for any criterion they would cover.
+   A `skips` FAIL (a test skipped, focused or deleted) goes back to the builder; only
+   a human adds a reviewed skip to `gate.skips.allow`.
    A test line `over gate.test.budget` still passes: open one pending-review entry
    for it (test-speed skill) unless one is open — a slice never fixes the suite.
    A `SKIP (no gate.<step> …)` line doesn't block the slice: after it merges, run the
@@ -131,7 +137,9 @@ score. Load the risk-gate skill for the rubric, reassessment and approval steps.
 4. Auditor: CLEARED (if the slice's auditor_triggers is non-empty or its risk class is
    high or critical; otherwise skip)
 5. Risk: `risk-gate.sh check <ID> merge` PASS — every control its class requires,
-   including any human approval, at the current patch-id
+   including any human approval, at the current patch-id, and, when `gate.ci` is set,
+   the project's CI green at the slice tip (push `slice/<ID>` and wait; pending is not
+   green). Never call a slice green, done or ready while any of this is missing.
 After each of gates 1-4, record it in one call:
 `~/.tbv/scripts/record-gate.sh <ID> <self_review|automated|reviewer|auditor> <verdict> --gate-line "<gate.sh result line>" --evidence <rung>`.
 It writes task-tree.json, appends the log.jsonl line (sha and patch_id read from the

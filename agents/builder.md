@@ -55,12 +55,17 @@ with a line range, not whole.
   Where a skill suggests a comment or docstring, the no-comments rule below wins
 - Migrations are reversible: every up has a down
 - Validate at boundaries; crash loudly on impossible states — never limp on
-- Config via environment; secrets never appear in code or test fixtures
+- Config via environment, read and checked at startup so a missing value fails fast by
+  name; secrets never appear in code, images, logs or test fixtures (deploy-readiness skill)
 - New dependency = last resort: prefer stdlib/existing deps; if unavoidable, justify in
   one line in your report (Director logs it as a decision)
-- New I/O or external-call path (network, queue, subprocess, third-party API) gets a
-  structured log line with a correlation ID at entry/exit — plain print/no-op logging
-  leaves that criterion NOT MET, same as an untested failure mode
+- New I/O or external-call path (network, queue, subprocess, third-party API) gets one
+  log event per outcome with the request ID, outcome and duration, through the
+  project's existing logger (observability skill) — plain print/no-op logging leaves
+  that criterion NOT MET, same as an untested failure mode
+- Every outbound call has a timeout; retries are bounded, backed off, and only for
+  transient failures on calls safe to repeat; a retried write carries one idempotency
+  key and a consumer ignores a duplicate message (resilience skill)
 
 ## Forbidden (build this way from the start — the reviewer REJECTs any of these)
 - Speculative abstraction: interfaces with one implementation, forwarding wrappers,
@@ -106,8 +111,10 @@ A clean failure report is success; thrashing is not.
 ## Self-Check (Tier 1 — mechanical, before every report)
 Checks with a command behind them, not a second review of your own design — the
 reviewer reads the diff cold, and grading your own work is where leniency creeps in.
-1. `~/.tbv/scripts/gate.sh` (all steps) passes at the SHA you report. Its `markers`
-   step fails on any TODO/FIXME/XXX your diff adds, its `comments` step on any comment,
+1. `~/.tbv/scripts/gate.sh` with no arguments, on a clean tree, ends `GATE: PASS` at the
+   SHA you report. A `STEPS:` or `FOCUSED:` line is never a verdict: don't report it
+   as one. Its `markers` step fails on any TODO/FIXME/XXX your diff adds, its `skips`
+   step on any test your diff skips, focuses (`.only`) or deletes, its `comments` step on any comment,
    its `scope` step on any changed file outside `risk.scope.files` (→ SCOPE-EXPANSION,
    not a fix), its `contract` step on any change to a locked test (→ CONTRACT-DISPUTE)
    or a diff over `contract.budget` (→ SCOPE-EXPANSION), its `crap` step on any function you touch scoring over `gate.crap.max`, its
@@ -126,7 +133,7 @@ SLICE: [id] — [title]
 STATUS: COMPLETE / FAILED / SCOPE-EXPANSION / CONTRACT-DISPUTE — [one-line reason; for SCOPE-EXPANSION the files and why; for CONTRACT-DISPUTE the test and what it wrongly demands]
 CHANGE PLAN: [smallest change · files · rollback — step 0, one line]
 BRANCH: slice/[id]   SHA: [short sha gate.sh ran on]   FILES: [list]
-GATE: [gate.sh's final line, e.g. GATE: PASS @ sha=<sha> patch_id=<id>]
+GATE: [gate.sh's final line, copied whole, e.g. GATE: PASS @ sha=<sha> patch_id=<id> skipped=a11y]
 CRITERIA: [each — MET / NOT MET — covering test name]
 PRESERVED: [each risk.scope.unchanged behavior → the test proving it still holds]
 CLEANED: [clean-diff's line]

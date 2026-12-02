@@ -10,8 +10,8 @@ A BLOCK costs a builder round and a second audit. This pass closes the common ga
 each one with a test, so the auditor confirms instead of discovers.
 
 Run it once per slice whose brief's STANDING names it: after the criteria are green,
-before clean-diff, the final `gate.sh` and the report. Under Cursor or Copilot without
-a skill loader, read this file from `~/.tbv/skills/harden-diff/SKILL.md`.
+before clean-diff, the final `gate.sh` and the report. If your tool didn't load this skill,
+read this file from `~/.tbv/skills/harden-diff/SKILL.md`.
 
 ## 1. Map the boundaries the diff crosses
 From `git diff main...HEAD -- . ':(exclude)vault'`, list every place data crosses a
@@ -25,8 +25,8 @@ kinds to expect; the diff decides which are real.
 | user-input | parsed into a typed schema at the boundary; rejects unknown fields, oversize and wrong types with a 4xx-class error, never a 500 | "rejects a title over 200 chars" |
 | data-access | every query parameterized; every read and write checks the caller owns the row (no ID taken on trust) | "user B cannot read user A's note by id" |
 | auth, sessions | deny by default; authz checked on the server per request; tokens expire; session id rotates on login; equal timing and message for unknown user and wrong password | "login does not reveal whether the email exists" |
-| secrets | read from the environment; never logged, never in an error body, never in a fixture | "a failed payment call does not log the API key" |
-| external-calls | timeout on every call; bounded retries with backoff only on idempotent requests; a user-supplied URL checked against an allowlist and private IP ranges | "a webhook URL pointing at 169.254.169.254 is refused" |
+| secrets | read from the environment and checked at startup (deploy-readiness skill); never logged, never in an error body, never in a fixture | "a failed payment call does not log the API key" |
+| external-calls | timeout on every call; bounded retries with backoff only on idempotent requests (resilience skill); a user-supplied URL checked against an allowlist and private IP ranges | "a webhook URL pointing at 169.254.169.254 is refused" |
 | file-uploads | size cap, type checked by content not extension, stored outside the web root under a generated name | "an .html file renamed .png is rejected" |
 | dependencies | pinned version, lockfile committed, the audit tool (pip-audit, npm audit) clean for what you added | — the gate's lockfile and the auditor's scan cover it |
 | llm-tools | model output treated as untrusted input: tool arguments validated, no shell or eval of model text, tool scope as narrow as the task | "a tool call with a path outside the workspace is refused" |

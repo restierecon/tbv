@@ -12,7 +12,7 @@ emit() {
   if [ "$event" = "sessionStart" ]; then
     jq -Rs '{additional_context: .}'
   elif [ "$event" = "SessionStart" ]; then
-    jq -Rs '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: .}}'
+    jq -Rs '{additionalContext: ., hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: .}}'
   else
     cat
   fi

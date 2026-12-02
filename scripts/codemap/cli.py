@@ -4,6 +4,7 @@ import sys
 
 from codemap.code_lens import CodeLens
 from codemap.facts import Facts
+from codemap import features
 from codemap.graphs import cycle_edge_set, cycle_path, forbidden_edges, load_rules, module_edges, reverse, strongly_connected, closure
 from codemap.metrics import coverage_loader
 from codemap.model import Analysis
@@ -17,6 +18,7 @@ def usage():
         "usage: codebase-graph.py build [--rev REV] [--days N] [--coverage FILE] [--rules FILE] [--out DIR]\n"
         "       codebase-graph.py impact [--rev REV] (--base REV | <file>...)\n"
         "       codebase-graph.py check --rules FILE --base REV [--rev REV]\n"
+        "       codebase-graph.py features [--base REV] [--rev REV]\n"
     )
     sys.exit(2)
 
@@ -175,6 +177,13 @@ def run_check(args, rev):
     return check(rev, merge_base(base, rev), rules_file, base)
 
 
+def run_features(args, rev):
+    base = take(args, "--base")
+    if args:
+        usage()
+    return features.check(rev, merge_base(base, rev) if base else None)
+
+
 def merge_base(base, rev):
     result = subprocess.run(["git", "merge-base", base, rev], capture_output=True, text=True, encoding="utf-8", errors="replace")
     if result.returncode == 0 and result.stdout.strip():
@@ -200,7 +209,7 @@ def main():
     if not args or args[0] in ("-h", "--help"):
         usage()
     command = args.pop(0)
-    runner = {"build": run_build, "impact": run_impact, "check": run_check}.get(command)
+    runner = {"build": run_build, "impact": run_impact, "check": run_check, "features": run_features}.get(command)
     if not runner:
         usage()
     args = absolute_paths(command, args)

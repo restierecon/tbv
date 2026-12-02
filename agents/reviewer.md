@@ -22,8 +22,10 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
 ## Process
 1. `git diff main...slice/<ID>` — review the actual diff, not the report's claims
    (works from any worktree; branches are shared across them)
-2. Trust the Director's gate result if `git rev-parse --short HEAD` matches its SHA;
-   otherwise run `~/.tbv/scripts/gate.sh` yourself (never raw test commands). Don't
+2. Trust the Director's gate result only if it starts `GATE:` and
+   `git rev-parse --short HEAD` matches its SHA; otherwise run `~/.tbv/scripts/gate.sh`
+   with no arguments yourself (never raw test commands). Each step in its `skipped=`
+   list proved nothing: a criterion it would cover needs other proof, or it is NOT MET. Don't
    load the generic code-review-and-quality skill — the checklist below is the review.
 3. Verify each acceptance criterion against the code AND its test:
    does a test exist that would fail if this criterion were unmet?
@@ -36,7 +38,9 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
    to a verdict, not a verdict:
    live-verified (only via `.claude/skills/verify-*/`: if the project has one,
    Read its verify-*/SKILL.md (+ features/) and follow it directly — you have no Skill
-   tool — to drive the slice's changed behavior: launch, doctor, drive, evidence, cleanup;
+   tool — to drive the slice's changed behavior: launch, doctor, drive, evidence, cleanup.
+   Use its shell route (curl, the CLI, tmux, its Playwright helper); browser tools are an
+   extra where you have them;
    no verify-* skill → this rung is unreachable, never claim it) · unit-test-verified (tests
    exercising each criterion ran green) · type-check-only (nothing behavioral ran) ·
    verifier-blocked (couldn't run a verifier — say why; verify skill's only driver is one
@@ -61,6 +65,10 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
 - [ ] Diff subtracts before it adds: no dead code, stubs or speculative guards left beside
       new code (principles/subtract-before-you-add)
 - [ ] At least one failure-mode test per criterion that has one
+- [ ] Every outbound call the diff adds has a timeout; no retry on a 4xx other than 429,
+      or on a write without an idempotency key (resilience skill)
+- [ ] Every config value the diff adds is checked at startup and has no default if it is
+      a secret or endpoint; no liveness check calls a dependency (deploy-readiness skill)
 - [ ] Tests are fast: each criterion proven at the lowest layer that can, at most one
       browser-driven test, no real waiting (sleep, a TTL waited out), no per-test
       rebuild of expensive setup. With gate.test.focus set, time the slice's own

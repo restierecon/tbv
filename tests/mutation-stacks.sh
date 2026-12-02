@@ -37,7 +37,7 @@ echo "== Python: pytest + mutmut through the real gate =="
 slice_with_tests slice/weak test_discount_weak.py
 status=0; out=$(cd "$repo" && "$GATE" test mutation 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "^mutation FAIL.*under gate.mutation.min" \
-   && echo "$out" | grep -q "^  survived: src/shop/discount.py:[23] survived" && echo "$out" | grep -q "^GATE: FAIL (mutation)"; then
+   && echo "$out" | grep -q "^  survived: src/shop/discount.py:[23] survived" && echo "$out" | grep -q "^STEPS: FAIL (mutation)"; then
   ok "python: tests that run the code without asserting fail the gate, survivors named by line"
 else
   bad "python: tests that run the code without asserting fail the gate, survivors named by line" "exit $status: $out"
