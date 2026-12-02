@@ -63,6 +63,8 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
 - [ ] Diff subtracts before it adds: no dead code, stubs or speculative guards left beside
       new code (principles/subtract-before-you-add)
 - [ ] At least one failure-mode test per criterion that has one
+- [ ] Every outbound call the diff adds has a timeout; no retry on a 4xx other than 429,
+      or on a write without an idempotency key (resilience skill)
 - [ ] Tests are fast: each criterion proven at the lowest layer that can, at most one
       browser-driven test, no real waiting (sleep, a TTL waited out), no per-test
       rebuild of expensive setup. With gate.test.focus set, time the slice's own

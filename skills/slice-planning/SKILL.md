@@ -43,6 +43,10 @@ for it: "logs one `<event>` event with the request ID, outcome and duration"
 (observability skill). Observability is not an afterthought slice — it ships with the
 behavior it observes.
 
+The same slice carries a criterion for what happens when that call fails: "when
+<dependency> is down or slow, <user-visible outcome>" (resilience skill). If the grill
+didn't settle that outcome, it is an OPEN QUESTION, not a guess.
+
 ## UI slices
 A slice that renders any part of an approved UI contract (ui-prototype skill) sets
 `"ui_contract": "vault/ui/<feature-slug>/contract.md"`; every other slice sets
