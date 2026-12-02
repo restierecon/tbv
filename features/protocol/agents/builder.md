@@ -40,10 +40,12 @@ another slice's worktree. If none is given, work on branch `slice/<ID>` as usual
    harden-diff skill. Then run the clean-diff skill on your diff. Commit, then run
    `~/.tbv/scripts/gate.sh` before reporting.
 Run checks only through gate.sh, never the raw test command. Mid-loop, run only the
-tests you are working on: `gate.sh test -- <test files or ids>`. That needs
-`gate.test.focus` in vault/project.md; without it use `gate.sh test` and list the
-missing line under FLAG CANDIDATES. The whole suite runs in the full gate (no args)
-before you report, not on every loop. gate.sh prints a one-line verdict and a short
+tests you are working on: `gate.sh test -- <test files or ids>`. Before you commit,
+run `gate.sh test --affected`: the tests of every feature your change touches, and of
+the features that use them, from FEATURES.md. Both need `gate.test.focus` in
+vault/project.md; without it use `gate.sh test` and list the missing line under FLAG
+CANDIDATES. The whole suite runs in the full gate (no args) before you report, not on
+every loop, so a regression in a feature the map doesn't link still fails the slice. gate.sh prints a one-line verdict and a short
 failure excerpt, with the full log in .gate/<step>.log if you need more. Read that log
 with a line range, not whole.
 

@@ -34,13 +34,24 @@ setting() {
 }
 
 known="lint types test build a11y crap mutation markers skips comments scope contract arch features"
-steps=() targets=() focused=0 full=0
+steps=() targets=() focused=0 full=0 affected=0
 while [ $# -gt 0 ]; do
   if [ "$1" = "--" ]; then
     focused=1; shift; targets=("$@"); break
   fi
+  if [ "$1" = "--affected" ]; then
+    affected=1; shift; continue
+  fi
   steps+=("$1"); shift
 done
+if [ "$affected" -eq 1 ]; then
+  [ "${steps[*]}" = "test" ] && [ "$focused" -eq 0 ] || { echo "gate.sh: --affected goes with the test step alone: gate.sh test --affected" >&2; exit 1; }
+  py=python3
+  command -v "$py" >/dev/null 2>&1 && "$py" -c pass >/dev/null 2>&1 || py=python
+  while IFS= read -r target; do targets+=("$target"); done < <(cd "$top" && "$py" "$GATE_DIR/codebase-graph.py" features --affected --base "${GATE_BASE:-main}" | tr -d '\r')
+  [ ${#targets[@]} -gt 0 ] || { echo "gate.sh: no feature tests cover this change — run gate.sh test for the full suite" >&2; exit 1; }
+  focused=1
+fi
 if [ "$focused" -eq 1 ]; then
   [ "${steps[*]}" = "test" ] || { echo "gate.sh: test targets go with the test step alone: gate.sh test -- <targets>" >&2; exit 1; }
   [ ${#targets[@]} -gt 0 ] || { echo "gate.sh: no test targets after --" >&2; exit 1; }

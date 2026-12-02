@@ -1,5 +1,6 @@
 import re
 import subprocess
+import sys
 
 from codemap.graphs import glob_regex
 from codemap.repo import git
@@ -85,4 +86,49 @@ def check(rev, base=None):
         return 1
     older = len(unmapped - new)
     print("PASS %d features cover %d of %d files%s" % (len(features), len(covered), len(files), "; %d older files are in no feature yet" % older if older else ""))
+    return 0
+
+
+def changed_since(base):
+    tracked = git("diff", "--name-only", "--no-renames", base).splitlines()
+    untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
+    return {p for p in tracked + untracked if mapped(p) and not p.startswith(".gate/")}
+
+
+def owners(features, path):
+    return {name for name, feature in features.items() if any(matcher(t).match(path) for t in feature["code"] + feature["tests"] + feature["docs"])}
+
+
+def dependents(features, names):
+    found = set(names)
+    while True:
+        more = {name for name, feature in features.items() if name not in found and found & set(feature["uses"])}
+        if not more:
+            return found
+        found |= more
+
+
+def test_paths(features, names, files):
+    paths = set()
+    for name in names:
+        for token in features[name]["tests"]:
+            path = token.split("#")[0]
+            paths |= {p for p in files if matcher(path).match(p)} if "*" in path else {path}
+    return sorted(paths)
+
+
+def affected(base):
+    try:
+        text = open(MAP, encoding="utf-8").read()
+    except FileNotFoundError:
+        print("no %s in the working tree" % MAP, file=sys.stderr)
+        return 3
+    features, _ = parse(text)
+    direct = set()
+    for path in changed_since(base):
+        direct |= owners(features, path) or set(features)
+    names = sorted(dependents(features, direct))
+    print("affected features: %s" % (", ".join(names) or "none"), file=sys.stderr)
+    for path in test_paths(features, names, git("ls-files").splitlines()):
+        print(path)
     return 0

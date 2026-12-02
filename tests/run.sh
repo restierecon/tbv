@@ -1,6 +1,14 @@
 #!/bin/bash
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
+if [ "$1" = "--affected" ]; then
+  py="${PYTHON:-python3}"
+  picked=()
+  while IFS= read -r f; do picked+=("$f"); done < <(cd "$REPO" && "$py" features/codebase-map/scripts/codebase-graph.py features --affected --base "${2:-main}" | tr -d '\r' | sed -n 's#^features/\([^/]*\)/tests/$#\1#p')
+  set -- "${picked[@]}"
+  [ $# -gt 0 ] || { echo "no feature tests cover this change"; exit 0; }
+fi
+
 TBV_BUILD=$(mktemp -d)
 export TBV_BUILD
 "$REPO/assemble.sh" "$TBV_BUILD"

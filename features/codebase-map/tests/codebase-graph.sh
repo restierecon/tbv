@@ -575,6 +575,37 @@ expect "bad headings, unknown lines, duplicate ids, unknown uses and empty entri
   feature 'empty' lists no code, tests or docs"
 rm -rf "$repo"
 
+echo "== codebase-graph.py — features --affected =="
+repo=$(new_repo)
+mkdir -p "$repo/src/cart" "$repo/src/checkout" "$repo/tests/cart" "$repo/tests/checkout"
+for f in src/cart/cart.py src/checkout/pay.py tests/cart/test_cart.py tests/checkout/test_pay.py tests/checkout/test_refund.py README.md; do printf 'x = 1\n' > "$repo/$f"; done
+printf '# Features\n\n## cart - Cart\n- code: src/cart/\n- tests: tests/cart/\n\n## checkout - Checkout\n- code: src/checkout/\n- tests: tests/checkout/test_*.py\n- uses: cart\n\n## project - Project\n- docs: README.md\n' > "$repo/FEATURES.md"
+commit "$repo" init
+git -C "$repo" checkout -q -b slice
+printf 'x = 2\n' > "$repo/src/checkout/pay.py"
+out=$(cd "$repo" && "$PY" "$GRAPH" features --affected 2>&1 | tr -d '\r')
+expect "a change runs its feature's tests, a glob expanded to the files it matches" "$out" "affected features: checkout
+tests/checkout/test_pay.py
+tests/checkout/test_refund.py"
+printf 'x = 2\n' > "$repo/src/cart/cart.py"
+commit "$repo" cart
+git -C "$repo" checkout -q src/checkout/pay.py 2>/dev/null
+out=$(cd "$repo" && "$PY" "$GRAPH" features --affected 2>/dev/null | tr -d '\r')
+expect "committed and uncommitted changes count, and a feature that uses a changed one runs its tests too" "$out" "tests/cart/
+tests/checkout/test_pay.py
+tests/checkout/test_refund.py"
+git -C "$repo" checkout -q main
+printf 'x = 2\n' > "$repo/README.md"
+out=$(cd "$repo" && "$PY" "$GRAPH" features --affected 2>&1 | tr -d '\r')
+expect "a feature with no tests adds none" "$out" "affected features: project"
+git -C "$repo" checkout -q README.md
+printf 'x = 1\n' > "$repo/setup.py"
+out=$(cd "$repo" && "$PY" "$GRAPH" features --affected 2>/dev/null | tr -d '\r')
+expect "a new file in no feature runs every feature's tests" "$out" "tests/cart/
+tests/checkout/test_pay.py
+tests/checkout/test_refund.py"
+rm -rf "$repo"
+
 if "$PY" -c 'import lizard' >/dev/null 2>&1; then
   echo "== codebase-graph.py — complexity, churn and coverage (lizard present) =="
   repo=$(new_repo)
