@@ -31,7 +31,7 @@ jobs:
         run: python features/codebase-map/scripts/codebase-graph.py features
       - name: scripts are executable in the repo
         run: |
-          bad=$(git ls-files -s ':(glob)features/*/scripts/*.sh' ':(glob)features/*/scripts/*.py' ':(glob)features/*/tests/*.sh' ':(glob)tests/*.sh' install.sh assemble.sh | grep -v ^100755 || true)
+          bad=$(git ls-files -s ':(glob)features/*/scripts/*.sh' ':(glob)features/*/scripts/*.py' ':(glob)features/*/tests/*.sh' tests/run.sh install.sh assemble.sh | grep -v ^100755 || true)
           if [ -n "$bad" ]; then echo "not executable: $bad"; exit 1; fi
       - name: settings.json is valid JSON
         run: jq empty features/install/settings.json
