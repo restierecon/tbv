@@ -121,7 +121,7 @@ A project-local skill that lets the reviewer drive the real app, and its upkeep.
 
 ## enterprise-skills - Enterprise skills
 Production practices a builder applies to the slices that need them.
-- code: skills/resilience/, skills/observability/, skills/deploy-readiness/
+- code: skills/resilience/, skills/observability/, skills/deploy-readiness/, skills/audit-and-privacy/
 
 ## engineering-library - Engineering library
 General engineering and writing skills read on demand.
