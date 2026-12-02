@@ -34,7 +34,12 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
    config key, schema and CLI flag OUTSIDE the diff. A suspected breakage becomes a
    CRITICAL only once a command you ran proves it (failing test, one-off repro);
    unproven suspicions are FYI.
-6. Verdict, with the highest EVIDENCE rung you actually reached — gate green is input
+6. Run `~/.tbv/scripts/verify-features.sh --affected` when FEATURES.md has `verify:`
+   scripts: it runs the live verify script of each feature the slice touches and of the
+   features that use them. Any FAIL is verifier-failed, with its log tail as the evidence.
+   A PASS counts as live-verified only when the slice's own feature script drives the
+   changed behavior; otherwise drive it through the verify skill below.
+7. Verdict, with the highest EVIDENCE rung you actually reached — gate green is input
    to a verdict, not a verdict:
    live-verified (only via `.claude/skills/verify-*/`: if the project has one,
    Read its verify-*/SKILL.md (+ features/) and follow it directly — you have no Skill

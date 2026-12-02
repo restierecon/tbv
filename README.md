@@ -66,7 +66,7 @@ builds. Nothing after the grill should need you unless a slice escalates.
 | features/`<id>`/ | One folder per feature, holding its `scripts/`, `skills/`, `agents/` and `tests/` |
 | assemble.sh | Gathers every feature folder into the flat layout below; install.sh and the tests use it |
 | install.sh | Assembles, copies the result to `~/.tbv`, and sets up each tool |
-| tests/ | `run.sh` runs every feature's tests, or only the features you name (`tests/run.sh gate risk-gate`); `lib.sh` holds the shared helpers |
+| tests/ | `run.sh` runs every feature's tests, only the features you name (`tests/run.sh gate risk-gate`), or only those your change affects (`tests/run.sh --affected`); `lib.sh` holds the shared helpers; `verify.sh` runs every feature's live `verify.sh`, built on `live.sh` (a scratch install and demo project) |
 
 Installed layout in `~/.tbv`, assembled from the feature folders:
 
@@ -405,6 +405,12 @@ in full, and every later slice too. Two optional lines keep that cost down:
   else and runs on an uncommitted tree. It ends with `FOCUSED: PASS` or `FOCUSED: FAIL`,
   never `GATE:`, so it can't be passed off as a verdict. Without the line,
   `gate.sh test -- …` is an error, not a silent full-suite run.
+  `gate.sh test --affected` picks the targets from [FEATURES.md](#feature-map): the
+  `tests:` of each feature the change touches (committed against `GATE_BASE` or not
+  yet committed), plus the features that `use` those. A changed file no feature covers
+  runs every feature's tests. The full gate still runs the whole suite once before the
+  slice is reported, so the scoped run speeds up the loop without dropping regression
+  coverage.
 - **`gate.test.budget`** is in seconds. A full test step that passes but takes longer
   prints `test PASS (612s) — over gate.test.budget (300s)`. The gate still passes,
   because the slice may not be what slowed the suite. The Director opens one
@@ -676,12 +682,13 @@ A shopper pays for their cart and gets an order confirmation.
 - code: src/checkout/
 - tests: tests/checkout/
 - docs: docs/checkout.md
+- verify: verify/checkout.sh
 - uses: cart, payments
 ```
 
 - **Shape.** One `## <id> - <Name>` per feature, a one-line behaviour, then `code:`,
-  `tests:`, `docs:` (comma-separated paths; a folder ends in `/`; `*` and `**` globs;
-  a `#section` after a file is allowed) and `uses:` (other feature ids).
+  `tests:`, `docs:`, `verify:` (comma-separated paths; a folder ends in `/`; `*` and
+  `**` globs; a `#section` after a file is allowed) and `uses:` (other feature ids).
 - **Every tracked file belongs to a feature**, except `vault/` and `FEATURES.md`. Files
   no feature owns go in a `project` entry; code several features use, in `shared`.
 - **Check.** `codebase-graph.py features [--base main]` fails on a malformed or duplicate
@@ -696,6 +703,25 @@ A shopper pays for their cart and gets an order confirmation.
   entry in the same diff (`FEATURES.md` is always inside the slice's scope), the reviewer
   checks it, harvest records each story's feature, and architecture review flags
   features spread across many folders.
+- **Scoped tests.** `codebase-graph.py features --paths tests --affected [--base main]` prints the
+  test paths of the features a change touches and of the features that use them;
+  `gate.sh test --affected` runs them mid-loop (see `gate.test.focus`), and
+  `tests/run.sh --affected [base]` does the same for this repo. The full suite still
+  runs once before merge.
+- **Live verification.** A feature's `verify:` script exercises it end to end through
+  its real entry point (the running app, the CLI, the API): it starts what it needs,
+  checks what a user would see, cleans up and exits non-zero on failure. Tests prove the
+  code; a verify script proves the shipped thing works. `verify-features.sh` runs every
+  feature's script, or with `--affected` those of the features a change touches and their
+  dependents, printing one line per script and a `VERIFY:` verdict (logs in
+  `.gate/verify/`). The reviewer runs the affected ones on every slice, the builder extends
+  a feature's script when it changes what the feature does, and /create-verification-skill
+  writes the first ones. A check that needs a device, a cloud account or real credentials
+  is opt-in, settled in the grill. In this repo each feature's `verify.sh` installs TBV
+  into a scratch home for Claude Code, Copilot and Cursor (`tests/live.sh`) and drives the
+  feature the way those tools do: the guard hooks from each tool's installed config, chat
+  approvals through each tool's prompt hook, and a slice from plan to landing.
+  `tests/verify.sh` runs them, and CI runs them on Linux, macOS and Windows.
 
 ## No comments
 No codebase built with this setup carries comments: no line comments, block comments,
@@ -1143,9 +1169,9 @@ through the gate and need those toolchains, so `tests/run.sh` leaves them to CI.
 | Script | Usage | What it does |
 |---|---|---|
 | crap-score.py | `crap-score.py <coverage file> [-x <glob>]... [paths]` | Prints `<path>:<start>-<end> <score> <name>` per function for `gate.crap`: lizard complexity joined with LCOV, Cobertura, JaCoCo or coverage.py JSON line coverage. Unknown report format or missing lizard exits non-zero. |
-| codebase-graph.py | `codebase-graph.py build [--rev R] [--days N] [--coverage F] [--rules F] [--out D]` · `impact (--base R \| <files>…)` · `check --rules F --base R` · `features [--base R]` | Entry point for the `codemap/` package. `build` writes `graph.json` + `graph.html` (from graph-viewer.html) to `.gate/` and prints a ≤ 20-line summary with the SEEN breakdown, exiting 1 when a setup's workflow.json has errors; `impact` prints the CHANGE IMPACT block; `check` exits 1 listing each forbidden dependency or new import-cycle edge HEAD adds over the base, and backs gate.sh's `arch` step. Reads committed trees only (`git cat-file`). Bad usage exits 2. |
+| codebase-graph.py | `codebase-graph.py build [--rev R] [--days N] [--coverage F] [--rules F] [--out D]` · `impact (--base R \| <files>…)` · `check --rules F --base R` · `features [--base R]` · `features --paths tests\|verify [--affected] [--base R]` | Entry point for the `codemap/` package. `build` writes `graph.json` + `graph.html` (from graph-viewer.html) to `.gate/` and prints a ≤ 20-line summary with the SEEN breakdown, exiting 1 when a setup's workflow.json has errors; `impact` prints the CHANGE IMPACT block; `check` exits 1 listing each forbidden dependency or new import-cycle edge HEAD adds over the base, and backs gate.sh's `arch` step; `features --paths tests\|verify` prints every feature's test or verify paths, and with `--affected` only those of the features a change touches, committed or not, and of their dependents. Reads committed trees only (`git cat-file`), except `--paths`, which reads the working tree. Bad usage exits 2. |
 | mutation-report.py | `mutation-report.py <report \| ->` | Prints `<path>:<line> <killed\|survived\|timeout\|no-coverage> <description>` per mutant for `gate.mutation`, or `no-mutants`: reads mutation-testing-report-schema JSON, PIT XML, cargo-mutants outcomes.json, Gremlins JSON, or mutmut 3 results (`-` for stdin). Unknown format exits non-zero. |
-| gate.sh | `gate.sh [lint\|types\|test\|build\|a11y\|crap\|mutation\|markers\|skips\|comments\|scope\|contract\|arch ...]` or `gate.sh test -- <targets>` | Refuses a dirty tree (`GATE_ALLOW_DIRTY=1` overrides), an unknown step, or a missing `gate.test`. With `-- <targets>`, runs only those tests through `gate.test.focus` and ends `FOCUSED:`, never `GATE:`. Named steps, or a dirty tree under `GATE_ALLOW_DIRTY=1`, end `STEPS:`; only a full clean run ends `GATE:` (with `skipped=` for any SKIP) and writes the receipt in `.git/tbv/gate/`. Fails a diff that skips, focuses or deletes tests (`skips`). Flags a passing test step slower than `gate.test.budget`. Fails a function the diff touches whose `gate.crap` score is over `gate.crap.max`, and a diff whose added lines' mutants score under `gate.mutation.min`. Runs the gate one line per step, a ≤ 30-line failure excerpt (`GATE_EXCERPT_LINES`), full log in `.gate/<step>.log`. Exit 0 all pass, 1 otherwise. From a worktree that predates project.md, it reads the main checkout's. |
+| gate.sh | `gate.sh [lint\|types\|test\|build\|a11y\|crap\|mutation\|markers\|skips\|comments\|scope\|contract\|arch ...]` or `gate.sh test -- <targets>` or `gate.sh test --affected` | Refuses a dirty tree (`GATE_ALLOW_DIRTY=1` overrides), an unknown step, or a missing `gate.test`. With `-- <targets>`, runs only those tests through `gate.test.focus` and ends `FOCUSED:`, never `GATE:`; `--affected` takes the targets from FEATURES.md for the features the change touches. Named steps, or a dirty tree under `GATE_ALLOW_DIRTY=1`, end `STEPS:`; only a full clean run ends `GATE:` (with `skipped=` for any SKIP) and writes the receipt in `.git/tbv/gate/`. Fails a diff that skips, focuses or deletes tests (`skips`). Flags a passing test step slower than `gate.test.budget`. Fails a function the diff touches whose `gate.crap` score is over `gate.crap.max`, and a diff whose added lines' mutants score under `gate.mutation.min`. Runs the gate one line per step, a ≤ 30-line failure excerpt (`GATE_EXCERPT_LINES`), full log in `.gate/<step>.log`. Exit 0 all pass, 1 otherwise. From a worktree that predates project.md, it reads the main checkout's. |
 | find-comments.sh | `find-comments.sh --base <ref>` or `find-comments.sh <file>...` | Prints `path:line: text` for every comment added since `<ref>`, or in the given files. Exit 1 when it finds one, 2 on bad usage. |
 | log-event.sh | `log-event.sh <ID\|-> <event> <verdict> [--sha S] [--patch-id P] [--evidence E] [--attempt N] [--score 0-100] [--hash H] [--category C]... [--signal TEXT]...` | Appends one JSON line to the main checkout's `vault/log.jsonl`. Events include `risk`, `scope` and `rollback`. Up to 5 signals of 200 chars. Unknown events, categories or evidence rungs, or a score outside 0-100, exit 1 and list the valid ones. Prints `RETRO DUE` when a category recurs across slices. |
 | contract.sh | `contract.sh lint <plan>` · `lock <ID> [--revise]` · `check [ID] [--ref REF]` | The slice contract. `lint` checks every plan slice has `{tests, budget}` or `"none: <reason>"` (check-plan.sh runs it). `lock` hashes the acceptance tests on `slice/<ID>` after confirming they fail and that nothing else changed, writes `contract.locked`, logs a `contract` event and commits. `check` (gate.sh's `contract` step, and the merge check) fails on a changed test or a diff over budget; exit 3 means the slice has no contract. |
@@ -1169,6 +1195,7 @@ through the gate and need those toolchains, so `tests/run.sh` leaves them to CI.
 | detect-gates.py | `detect-gates.py [--apply] [repo root]` | Prints the repo's stacks and one line per gate step: SET, READY, N/A, ASK, SLICE or TOOL, with the proposed command. `--apply` appends READY lines (and `none` for N/A) to the Gate section of vault/project.md and the needed entries to .gitignore. It never edits an existing line, and a second run changes nothing. Exit 1 when `--apply` finds no vault/project.md. |
 | fetch-jq.sh | `fetch-jq.sh <dest-dir> [--url U --sha256 HEX]` | Downloads the official jq 1.8.1 binary for this OS into `<dest-dir>`, installs it only when its SHA-256 matches the pinned one (or the one given with `--url`) and it runs, and prints its path. Exit 1 with nothing installed otherwise. `install.sh` runs it when jq is missing. |
 | validate-manifests.sh | `validate-manifests.sh` | Checks agent and skill frontmatter, and that PROTOCOL.md's Agents table matches `agents/`. |
+| verify-features.sh | `verify-features.sh [--affected]` | Runs every `verify:` script in FEATURES.md, or with `--affected` those of the features the change against `GATE_BASE` (default main) touches and of their dependents. One `verify PASS\|FAIL <script> (Ns)` line each, a ≤ 30-line log tail on a failure, full logs in `.gate/verify/`, then `VERIFY: PASS\|FAIL — k of n` (exit 0 or 1), or `VERIFY: none` when no feature in scope has a script. |
 
 ## Iterating
 This repo IS your dotfiles for all three tools.

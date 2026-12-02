@@ -1,11 +1,13 @@
 import re
 import subprocess
+import sys
 
 from codemap.graphs import glob_regex
 from codemap.repo import git
 
 MAP = "FEATURES.md"
-FIELDS = ("code", "tests", "docs", "uses")
+FIELDS = ("code", "tests", "docs", "verify", "uses")
+PATHS = ("code", "tests", "docs", "verify")
 HEADING = re.compile(r"^## ([a-z0-9]+(?:-[a-z0-9]+)*) - \S")
 FIELD = re.compile(r"^- ([a-z]+):(.*)$")
 
@@ -42,7 +44,7 @@ def matcher(token):
 def coverage(features, files):
     covered, problems = set(), []
     for name, feature in features.items():
-        paths = feature["code"] + feature["tests"] + feature["docs"]
+        paths = [t for field in PATHS for t in feature[field]]
         if not paths:
             problems.append("feature '%s' lists no code, tests or docs" % name)
         for token in paths:
@@ -85,4 +87,53 @@ def check(rev, base=None):
         return 1
     older = len(unmapped - new)
     print("PASS %d features cover %d of %d files%s" % (len(features), len(covered), len(files), "; %d older files are in no feature yet" % older if older else ""))
+    return 0
+
+
+def changed_since(base):
+    tracked = git("diff", "--name-only", "--no-renames", base).splitlines()
+    untracked = git("ls-files", "--others", "--exclude-standard").splitlines()
+    return {p for p in tracked + untracked if mapped(p) and not p.startswith(".gate/")}
+
+
+def owners(features, path):
+    return {name for name, feature in features.items() if any(matcher(t).match(path) for field in PATHS for t in feature[field])}
+
+
+def dependents(features, names):
+    found = set(names)
+    while True:
+        more = {name for name, feature in features.items() if name not in found and found & set(feature["uses"])}
+        if not more:
+            return found
+        found |= more
+
+
+def field_paths(features, names, files, field):
+    paths = set()
+    for name in names:
+        for token in features[name][field]:
+            path = token.split("#")[0]
+            paths |= {p for p in files if matcher(path).match(p)} if "*" in path else {path}
+    return sorted(paths)
+
+
+def touched(features, base):
+    names = set()
+    for path in changed_since(base):
+        names |= owners(features, path) or set(features)
+    return dependents(features, names)
+
+
+def paths(field, base=None):
+    try:
+        text = open(MAP, encoding="utf-8").read()
+    except FileNotFoundError:
+        print("no %s in the working tree" % MAP, file=sys.stderr)
+        return 3
+    features, _ = parse(text)
+    names = sorted(features) if base is None else sorted(touched(features, base))
+    print("%s features: %s" % ("all" if base is None else "affected", ", ".join(names) or "none"), file=sys.stderr)
+    for path in field_paths(features, names, git("ls-files").splitlines(), field):
+        print(path)
     return 0

@@ -23,7 +23,9 @@ this order, skipping what's already answered:
    belongs to, or the id of the new feature it starts. On the project's first feature,
    settle the layout once and record it as an ADR: one folder per feature
    (`src/<feature>/` with its own tests, `src/shared/` only for code two features use),
-   unless the framework fixes where files go.
+   unless the framework fixes where files go. Settle how each feature is verified live:
+   locally by default; a check that needs a device, a cloud account or real credentials
+   is opt-in, decided here and recorded, never assumed.
 6. **Reversal cost** — which decisions here are one-way doors? Decide each one now,
    with the human, and record it as an ADR — no slice may carry an open human decision.
    Ask the risk questions too: what could this delete or overwrite, what can't be
