@@ -515,6 +515,59 @@ else
   bad "every agent, skill and hook in this setup is reachable from workflow.json, and every name in it exists" "$status: $(echo "$out" | grep -E 'SETUP|ERROR')"
 fi
 
+echo "== codebase-graph.py — feature map =="
+features() { (cd "$1" && "$PY" "$GRAPH" features "${@:2}" 2>&1); }
+out=$(cd "$ROOT" && "$PY" "$GRAPH" features 2>&1); status=$?
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "^PASS [0-9]* features cover \([0-9]*\) of \1 files$"; then
+  ok "every file in this repo belongs to a feature in its FEATURES.md"
+else
+  bad "every file in this repo belongs to a feature in its FEATURES.md" "$status: $out"
+fi
+repo=$(new_repo)
+mkdir -p "$repo/src/cart" "$repo/tests/cart"
+printf 'x = 1\n' > "$repo/src/cart/cart.py"
+printf 'x = 1\n' > "$repo/tests/cart/test_cart.py"
+printf 'x = 1\n' > "$repo/setup.py"
+commit "$repo" init
+out=$(features "$repo"); status=$?
+if [ "$status" -eq 3 ] && echo "$out" | grep -q "^no FEATURES.md at HEAD"; then ok "no map exits 3"; else bad "no map exits 3" "$status: $out"; fi
+printf '# Features\n\n## cart - Cart\nA shopper keeps items to buy.\n- code: src/cart/\n- tests: tests/cart/\n- docs: README.md#cart\n\n## project - Project setup\n- code: setup.py, src/*/__init__.py\n- uses: cart\n' > "$repo/FEATURES.md"
+commit "$repo" map
+out=$(features "$repo"); status=$?
+expect "folders, globs and #anchors resolve, and FEATURES.md itself needs no entry" "$status $out" "1 FAIL 2 problem(s) in FEATURES.md:
+  feature 'cart': README.md#cart matches no tracked file
+  feature 'project': src/*/__init__.py matches no tracked file"
+printf '# Features\n\n## cart - Cart\nA shopper keeps items to buy.\n- code: src/cart/\n- tests: tests/cart/\n\n## project - Project setup\n- code: setup.py\n' > "$repo/FEATURES.md"
+commit "$repo" fix
+out=$(features "$repo"); status=$?
+expect "a complete map passes" "$status $out" "0 PASS 2 features cover 3 of 3 files"
+git -C "$repo" checkout -q -b slice/S1
+mkdir -p "$repo/src/pay" "$repo/vault"
+printf 'x = 1\n' > "$repo/src/pay/pay.py"
+printf '{}\n' > "$repo/vault/task-tree.json"
+commit "$repo" pay
+out=$(features "$repo" --base main); status=$?
+expect "a file the change adds outside every feature fails; vault/ is never mapped" "$status $out" "1 FAIL 1 problem(s) in FEATURES.md:
+  src/pay/pay.py is in no feature; add it to the feature it belongs to"
+git -C "$repo" checkout -q main
+printf 'x = 1\n' > "$repo/legacy.py"
+commit "$repo" legacy
+git -C "$repo" checkout -q -b slice/S2
+printf 'y = 1\n' >> "$repo/src/cart/cart.py"
+commit "$repo" edit
+out=$(features "$repo" --base main); status=$?
+expect "files older than the change only warn, so an adopted repo isn't blocked" "$status $out" "0 PASS 2 features cover 3 of 4 files; 1 older files are in no feature yet"
+printf '# Features\n\n## Cart\n- code: src/cart/\n\n## cart - Cart\n- code: src/cart/\n- test: tests/cart/\n- uses: billing\n\n## cart - Again\n- code: setup.py\n\n## empty - Empty\n' > "$repo/FEATURES.md"
+commit "$repo" broken
+out=$(features "$repo" --base main); status=$?
+expect "bad headings, unknown lines, duplicate ids, unknown uses and empty entries all fail" "$status $out" "1 FAIL 5 problem(s) in FEATURES.md:
+  line 3: a feature heading is '## <lowercase-id> - <Name>', not '## Cart'
+  line 8: 'test' is not a feature line (one of: code, tests, docs, uses)
+  line 11: feature 'cart' is listed twice
+  feature 'cart' uses unknown feature 'billing'
+  feature 'empty' lists no code, tests or docs"
+rm -rf "$repo"
+
 if "$PY" -c 'import lizard' >/dev/null 2>&1; then
   echo "== codebase-graph.py — complexity, churn and coverage (lizard present) =="
   repo=$(new_repo)

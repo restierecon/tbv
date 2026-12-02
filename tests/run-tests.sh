@@ -943,6 +943,40 @@ else
 fi
 rm -rf "$repo"
 
+echo "== gate.sh — features step (the feature map) =="
+repo=$(make_gate_repo '- gate.test: true')
+mkdir -p "$repo/src/cart"
+printf 'x = 1\n' > "$repo/src/cart/cart.py"
+git -C "$repo" add -A && git -C "$repo" commit -q -m app
+status=0; out=$(cd "$repo" && "$GATE" features 2>&1) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "^features SKIP (no FEATURES.md"; then
+  ok "features skips without a FEATURES.md"
+else
+  bad "features skips without a FEATURES.md" "exit $status: $out"
+fi
+printf '# Features\n\n## cart - Cart\n- code: src/cart/\n\n## project - Project setup\n- code: file.txt\n' > "$repo/FEATURES.md"
+git -C "$repo" add -A && git -C "$repo" commit -q -m map
+git -C "$repo" checkout -q -b slice/S900
+mkdir -p "$repo/src/pay"
+printf 'x = 1\n' > "$repo/src/pay/pay.py"
+git -C "$repo" add -A && git -C "$repo" commit -q -m "feat: pay"
+status=0; out=$(cd "$repo/src" && "$GATE" features 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^features FAIL — 1 problem(s) in FEATURES.md:" \
+   && echo "$out" | grep -q "src/pay/pay.py is in no feature" && echo "$out" | grep -q "^STEPS: FAIL (features)"; then
+  ok "features fails a slice that adds a file no feature covers, run from a subdirectory"
+else
+  bad "features fails a slice that adds a file no feature covers, run from a subdirectory" "exit $status: $out"
+fi
+printf '\n## pay - Pay\n- code: src/pay/\n' >> "$repo/FEATURES.md"
+git -C "$repo" commit -q -am "feat: map pay"
+status=0; out=$(cd "$repo" && "$GATE" features 2>&1) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "^features PASS — 3 features cover"; then
+  ok "features passes once the slice maps its new file"
+else
+  bad "features passes once the slice maps its new file" "exit $status: $out"
+fi
+rm -rf "$repo"
+
 echo "== gate.sh — crap step =="
 repo=$(make_gate_repo '')
 mkdir -p "$repo/src"
@@ -1390,7 +1424,7 @@ else
 fi
 git -C "$repo" checkout -q -- file.txt
 status=0; out=$(cd "$repo" && "$GATE" 2>&1) || status=$?
-if [ "$status" -eq 0 ] && echo "$out" | tail -1 | grep -q "^GATE: PASS @ sha=[0-9a-f]* patch_id=$pid skipped=types,build,a11y,crap,mutation,scope,contract,arch$" \
+if [ "$status" -eq 0 ] && echo "$out" | tail -1 | grep -q "^GATE: PASS @ sha=[0-9a-f]* patch_id=$pid skipped=types,build,a11y,crap,mutation,scope,contract,arch,features$" \
    && [ "$(cat "$receipt")" = "PASS $(git -C "$repo" rev-parse HEAD)" ]; then
   ok "a full gate names every skipped step on its line and writes a PASS receipt for the patch_id"
 else

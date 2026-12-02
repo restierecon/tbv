@@ -33,6 +33,8 @@ jobs:
         run: python -m unittest discover -s context-firewall/tests -p 'test_*.py'
       - name: manifest validation
         run: scripts/validate-manifests.sh
+      - name: every file belongs to a feature in FEATURES.md
+        run: python scripts/codebase-graph.py features
       - name: scripts are executable in the repo
         run: |
           bad=$(git ls-files -s ':(glob)scripts/*.sh' ':(glob)scripts/*.py' ':(glob)tests/*.sh' install.sh | grep -v ^100755 || true)
@@ -101,6 +103,9 @@ jobs:
       - name: context firewall tests
         if: ${{ !cancelled() }}
         run: python -m unittest discover -s context-firewall/tests -p 'test_*.py'
+      - name: every file belongs to a feature in FEATURES.md
+        if: ${{ !cancelled() }}
+        run: python scripts/codebase-graph.py features
       - name: tbv.ps1 from PowerShell 7 and Windows PowerShell 5.1
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: pwsh

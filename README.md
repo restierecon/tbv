@@ -290,7 +290,9 @@ A third built-in, `scope`, fails a slice branch whose diff leaves the slice's ap
 `risk.scope.files` (see Risk gate); it reports SKIP off a `slice/<ID>` branch or
 without a task tree. A fourth, `arch`, fails an import the diff adds that breaks a rule
 in `vault/architecture.json`, or a new dependency cycle (see Codebase map); it reports
-SKIP until that file exists on `main`.
+SKIP until that file exists on `main`. A fifth, `features`, fails when `FEATURES.md`
+names a path that matches nothing or the diff adds a file no feature covers (see
+Feature map); it reports SKIP when the repo has no `FEATURES.md`.
 
 An optional `a11y` step runs any accessibility checker that exits non-zero on a
 violation, e.g. axe over the app's pages from Playwright:
@@ -653,6 +655,30 @@ repository from its committed tree into `.gate/graph.json` and a self-contained
   - Large repos make large pages (Django: 5,600 files, a 24 MB HTML file, about 14 s).
   - Flags are signals for a human or reviewer to judge, not gate failures. Only
     explicit rules fail the gate.
+
+## Feature map
+`FEATURES.md` at the repo root says where each feature lives, for people and for every
+agent tool. It is committed, written by hand, and checked, so it can't drift:
+
+```markdown
+## checkout - Checkout
+A shopper pays for their cart and gets an order confirmation.
+- code: src/checkout/
+- tests: tests/checkout/
+- docs: docs/checkout.md
+- uses: cart, payments
+```
+
+- **Shape.** One `## <id> - <Name>` per feature, a one-line behaviour, then `code:`,
+  `tests:`, `docs:` (comma-separated paths; a folder ends in `/`; `*` and `**` globs;
+  a `#section` after a file is allowed) and `uses:` (other feature ids).
+- **Every tracked file belongs to a feature**, except `vault/` and `FEATURES.md`. Files
+  no feature owns go in a `project` entry; code several features use, in `shared`.
+- **Check.** `codebase-graph.py features [--base main]` fails on a malformed or duplicate
+  entry, a path that matches nothing, a `uses` naming an unknown feature, and a file the
+  change adds that no feature covers. Files that predate the change only warn, so an
+  adopted repo isn't blocked. gate.sh's `features` step runs it; this repo's CI runs it
+  without a base, so every file here is mapped (this repo's map is [FEATURES.md](FEATURES.md)).
 
 ## No comments
 No codebase built with this setup carries comments: no line comments, block comments,
@@ -1159,7 +1185,7 @@ end to end); codebase-graph.py's in `tests/codebase-graph.sh`.
 | Script | Usage | What it does |
 |---|---|---|
 | crap-score.py | `crap-score.py <coverage file> [-x <glob>]... [paths]` | Prints `<path>:<start>-<end> <score> <name>` per function for `gate.crap`: lizard complexity joined with LCOV, Cobertura, JaCoCo or coverage.py JSON line coverage. Unknown report format or missing lizard exits non-zero. |
-| codebase-graph.py | `codebase-graph.py build [--rev R] [--days N] [--coverage F] [--rules F] [--out D]` · `impact (--base R \| <files>…)` · `check --rules F --base R` | Entry point for the `codemap/` package. `build` writes `graph.json` + `graph.html` (from graph-viewer.html) to `.gate/` and prints a ≤ 20-line summary with the SEEN breakdown, exiting 1 when a setup's workflow.json has errors; `impact` prints the CHANGE IMPACT block; `check` exits 1 listing each forbidden dependency or new import-cycle edge HEAD adds over the base, and backs gate.sh's `arch` step. Reads committed trees only (`git cat-file`). Bad usage exits 2. |
+| codebase-graph.py | `codebase-graph.py build [--rev R] [--days N] [--coverage F] [--rules F] [--out D]` · `impact (--base R \| <files>…)` · `check --rules F --base R` · `features [--base R]` | Entry point for the `codemap/` package. `build` writes `graph.json` + `graph.html` (from graph-viewer.html) to `.gate/` and prints a ≤ 20-line summary with the SEEN breakdown, exiting 1 when a setup's workflow.json has errors; `impact` prints the CHANGE IMPACT block; `check` exits 1 listing each forbidden dependency or new import-cycle edge HEAD adds over the base, and backs gate.sh's `arch` step. Reads committed trees only (`git cat-file`). Bad usage exits 2. |
 | mutation-report.py | `mutation-report.py <report \| ->` | Prints `<path>:<line> <killed\|survived\|timeout\|no-coverage> <description>` per mutant for `gate.mutation`, or `no-mutants`: reads mutation-testing-report-schema JSON, PIT XML, cargo-mutants outcomes.json, Gremlins JSON, or mutmut 3 results (`-` for stdin). Unknown format exits non-zero. |
 | gate.sh | `gate.sh [lint\|types\|test\|build\|a11y\|crap\|mutation\|markers\|skips\|comments\|scope\|contract\|arch ...]` or `gate.sh test -- <targets>` | Refuses a dirty tree (`GATE_ALLOW_DIRTY=1` overrides), an unknown step, or a missing `gate.test`. With `-- <targets>`, runs only those tests through `gate.test.focus` and ends `FOCUSED:`, never `GATE:`. Named steps, or a dirty tree under `GATE_ALLOW_DIRTY=1`, end `STEPS:`; only a full clean run ends `GATE:` (with `skipped=` for any SKIP) and writes the receipt in `.git/tbv/gate/`. Fails a diff that skips, focuses or deletes tests (`skips`). Flags a passing test step slower than `gate.test.budget`. Fails a function the diff touches whose `gate.crap` score is over `gate.crap.max`, and a diff whose added lines' mutants score under `gate.mutation.min`. Runs the gate one line per step, a ≤ 30-line failure excerpt (`GATE_EXCERPT_LINES`), full log in `.gate/<step>.log`. Exit 0 all pass, 1 otherwise. From a worktree that predates project.md, it reads the main checkout's. |
 | find-comments.sh | `find-comments.sh --base <ref>` or `find-comments.sh <file>...` | Prints `path:line: text` for every comment added since `<ref>`, or in the given files. Exit 1 when it finds one, 2 on bad usage. |

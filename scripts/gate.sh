@@ -33,7 +33,7 @@ setting() {
   printf '%s\n' "${value%\`}"
 }
 
-known="lint types test build a11y crap mutation markers skips comments scope contract arch"
+known="lint types test build a11y crap mutation markers skips comments scope contract arch features"
 steps=() targets=() focused=0 full=0
 while [ $# -gt 0 ]; do
   if [ "$1" = "--" ]; then
@@ -522,6 +522,24 @@ for step in "${steps[@]}"; do
       echo "arch FAIL — $(echo "$result" | head -1 | sed 's/^FAIL //')"
       echo "$result" | sed 1d | head -"$EXCERPT_LINES" | while IFS= read -r line; do echo "$line"; done
     fi
+    continue
+  fi
+  if [ "$step" = "features" ]; then
+    base="${GATE_BASE:-main}"
+    py=python3
+    command -v "$py" >/dev/null 2>&1 && "$py" -c pass >/dev/null 2>&1 || py=python
+    args=()
+    git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null && args=(--base "$base")
+    result=$("$py" "$GATE_DIR/codebase-graph.py" features "${args[@]}" 2>&1)
+    status=$?
+    case "$status" in
+      0) echo "features PASS — ${result#PASS }" ;;
+      3) skip features "no FEATURES.md (codebase-map skill → Feature map)" ;;
+      *)
+        failed+=("features")
+        echo "features FAIL — $(echo "$result" | head -1 | sed 's/^FAIL //')"
+        echo "$result" | sed 1d | head -"$EXCERPT_LINES" | while IFS= read -r line; do echo "$line"; done ;;
+    esac
     continue
   fi
   if [ "$step" = "crap" ]; then
