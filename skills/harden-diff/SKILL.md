@@ -23,7 +23,7 @@ kinds to expect; the diff decides which are real.
 | Trigger | Check in the lines you add | Test named like |
 |---|---|---|
 | user-input | parsed into a typed schema at the boundary; rejects unknown fields, oversize and wrong types with a 4xx-class error, never a 500 | "rejects a title over 200 chars" |
-| data-access | every query parameterized; every read and write checks the caller owns the row (no ID taken on trust) | "user B cannot read user A's note by id" |
+| data-access | every query parameterized; every read and write checks the caller owns the row (no ID taken on trust); personal fields stay out of logs and errors (audit-and-privacy skill) | "user B cannot read user A's note by id" |
 | auth, sessions | deny by default; authz checked on the server per request; tokens expire; session id rotates on login; equal timing and message for unknown user and wrong password | "login does not reveal whether the email exists" |
 | secrets | read from the environment and checked at startup (deploy-readiness skill); never logged, never in an error body, never in a fixture | "a failed payment call does not log the API key" |
 | external-calls | timeout on every call; bounded retries with backoff only on idempotent requests (resilience skill); a user-supplied URL checked against an allowlist and private IP ranges | "a webhook URL pointing at 169.254.169.254 is refused" |
