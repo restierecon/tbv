@@ -22,8 +22,10 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
 ## Process
 1. `git diff main...slice/<ID>` — review the actual diff, not the report's claims
    (works from any worktree; branches are shared across them)
-2. Trust the Director's gate result if `git rev-parse --short HEAD` matches its SHA;
-   otherwise run `~/.tbv/scripts/gate.sh` yourself (never raw test commands). Don't
+2. Trust the Director's gate result only if it starts `GATE:` and
+   `git rev-parse --short HEAD` matches its SHA; otherwise run `~/.tbv/scripts/gate.sh`
+   with no arguments yourself (never raw test commands). Each step in its `skipped=`
+   list proved nothing: a criterion it would cover needs other proof, or it is NOT MET. Don't
    load the generic code-review-and-quality skill — the checklist below is the review.
 3. Verify each acceptance criterion against the code AND its test:
    does a test exist that would fail if this criterion were unmet?

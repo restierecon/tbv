@@ -50,7 +50,7 @@ check_stack() {
   fi
   branch_with "$repo" slice/risky add_risky "$risky_file"
   status=0; out=$(cd "$repo" && "$GATE" test crap 2>&1) || status=$?
-  if [ "$status" -eq 1 ] && echo "$out" | grep -q "^  $risky_file:[0-9]* .*shipping 42.0$" && echo "$out" | grep -q "^GATE: FAIL (crap)"; then
+  if [ "$status" -eq 1 ] && echo "$out" | grep -q "^  $risky_file:[0-9]* .*shipping 42.0$" && echo "$out" | grep -q "^STEPS: FAIL (crap)"; then
     ok "$stack: an untested complexity-6 function fails the gate at CRAP 42"
   else
     bad "$stack: an untested complexity-6 function fails the gate at CRAP 42" "exit $status: $out"

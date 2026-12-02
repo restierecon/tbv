@@ -611,7 +611,7 @@ repo=$(make_gate_repo '- gate.test: echo ok
 - gate.test.focus: echo {}
 - gate.test.budget: 300')
 status=0; out=$(cd "$repo" && PATH="$clock:$PATH" "$GATE" test 2>&1) || status=$?
-if [ "$status" -eq 0 ] && echo "$out" | grep -qx "test PASS (600s) — over gate.test.budget (300s)" && echo "$out" | grep -q "^GATE: PASS"; then
+if [ "$status" -eq 0 ] && echo "$out" | grep -qx "test PASS (600s) — over gate.test.budget (300s)" && echo "$out" | grep -q "^STEPS: PASS"; then
   ok "a suite over gate.test.budget still passes, flagged, since the slice may not be what slowed it"
 else
   bad "a suite over gate.test.budget still passes, flagged, since the slice may not be what slowed it" "exit $status: $out"
@@ -642,7 +642,7 @@ repo=$(make_gate_repo '')
 printf '# Project\r\n## Gate\r\n- gate.test: echo ok\r\n- gate.test.focus: printf "<%%s>" {}\r\n- gate.test.budget: 300\r\n' > "$repo/vault/project.md"
 status=0; out=$(cd "$repo" && "$GATE" test 2>&1) || status=$?
 (cd "$repo" && "$GATE" test -- one >/dev/null 2>&1)
-if [ "$status" -eq 0 ] && echo "$out" | grep -q "^GATE: PASS" && [ "$(cat "$repo/.gate/test.log")" = "<one>" ]; then
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "^STEPS: PASS" && [ "$(cat "$repo/.gate/test.log")" = "<one>" ]; then
   ok "gate reads a CRLF project.md, which is how Git for Windows checks one out"
 else
   bad "gate reads a CRLF project.md, which is how Git for Windows checks one out" "exit $status: $out / $(od -c "$repo/.gate/test.log" | head -2)"
@@ -875,7 +875,7 @@ fi
 printf 'ok = 1\ncard = "XXXX-1234"\nx = 2  # TODO: handle None\n' > "$repo/app.py"
 git -C "$repo" commit -q -am "feat: leave a marker"
 status=0; out=$(cd "$repo" && "$GATE" markers 2>&1) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "app.py:3: x = 2  # TODO" && echo "$out" | grep -q "^GATE: FAIL (markers)"; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "app.py:3: x = 2  # TODO" && echo "$out" | grep -q "^STEPS: FAIL (markers)"; then
   ok "markers fails on an added TODO and names file:line"
 else
   bad "markers fails on an added TODO and names file:line" "exit $status: $out"
@@ -909,7 +909,7 @@ printf 'from app.web import routes\n' >> "$repo/app/domain/order.py"
 git -C "$repo" commit -q -am "feat: reach into web"
 status=0; out=$(cd "$repo" && "$GATE" arch 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "^arch FAIL" && echo "$out" | grep -q "app/domain/order.py depends on app/web/routes.py" \
-   && echo "$out" | grep -q "new module cycle edge app/domain → app/web" && echo "$out" | grep -q "^GATE: FAIL (arch)"; then
+   && echo "$out" | grep -q "new module cycle edge app/domain → app/web" && echo "$out" | grep -q "^STEPS: FAIL (arch)"; then
   ok "arch fails a forbidden import and the cycle it creates"
 else
   bad "arch fails a forbidden import and the cycle it creates" "exit $status: $out"
@@ -971,7 +971,7 @@ else
   bad "crap passes when only untouched functions score over the max" "exit $status: $out"
 fi
 crap_gate 'app.py:1-2 30.5 a\n'
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "^  app.py:1 a 30.5" && echo "$out" | grep -q "^GATE: FAIL (crap)"; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^  app.py:1 a 30.5" && echo "$out" | grep -q "^STEPS: FAIL (crap)"; then
   ok "crap fails a touched function over the max, decimals included, and names path:start"
 else
   bad "crap fails a touched function over the max, decimals included, and names path:start" "exit $status: $out"
@@ -1011,7 +1011,7 @@ if [ "$status" -eq 1 ] && echo "$out" | grep -q "^crap FAIL (exit 3"; then ok "c
 printf '# Project\n## Gate\n- gate.test: false\n- gate.crap: cat vault/crap.txt\n' > "$repo/vault/project.md"
 printf 'app.py:1-2 99 a\n' > "$repo/vault/crap.txt"
 status=0; out=$(cd "$repo" && "$GATE" test crap 2>&1) || status=$?
-if echo "$out" | grep -q "^crap SKIP (test failed" && echo "$out" | grep -q "^GATE: FAIL (test) @"; then
+if echo "$out" | grep -q "^crap SKIP (test failed" && echo "$out" | grep -q "^STEPS: FAIL (test) — only test crap, not a gate verdict"; then
   ok "crap skips after a failed test step, whose coverage is stale"
 else
   bad "crap skips after a failed test step, whose coverage is stale" "exit $status: $out"
@@ -1059,7 +1059,7 @@ else
 fi
 mutation_gate 'app.py:2 killed a\napp.py:2 survived b\n'
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "^mutation FAIL.*score 50% on 2 touched mutants, under gate.mutation.min (80%)" \
-   && echo "$out" | grep -q "^  survived: app.py:2 survived b" && echo "$out" | grep -q "^GATE: FAIL (mutation)"; then
+   && echo "$out" | grep -q "^  survived: app.py:2 survived b" && echo "$out" | grep -q "^STEPS: FAIL (mutation)"; then
   ok "mutation fails a touched score under the min and lists each survivor"
 else
   bad "mutation fails a touched score under the min and lists each survivor" "exit $status: $out"
@@ -1119,7 +1119,7 @@ if [ "$status" -eq 1 ] && echo "$out" | grep -q "^mutation FAIL (exit 3"; then o
 printf '# Project\n## Gate\n- gate.test: false\n- gate.mutation: cat vault/mut.txt\n' > "$repo/vault/project.md"
 printf 'app.py:2 survived a\n' > "$repo/vault/mut.txt"
 status=0; out=$(cd "$repo" && "$GATE" test mutation 2>&1) || status=$?
-if echo "$out" | grep -q "^mutation SKIP (test failed" && echo "$out" | grep -q "^GATE: FAIL (test) @"; then
+if echo "$out" | grep -q "^mutation SKIP (test failed" && echo "$out" | grep -q "^STEPS: FAIL (test) — only test mutation, not a gate verdict"; then
   ok "mutation skips after a failed test step"
 else
   bad "mutation skips after a failed test step" "exit $status: $out"
@@ -1319,13 +1319,13 @@ rm -rf "$repo"
 echo "== gate.sh — verdict binds to sha + patch_id =="
 repo=$(make_gate_repo '- gate.test: true')
 git -C "$repo" checkout -q -b slice/S001
-out=$(cd "$repo" && "$GATE" test 2>&1 | tail -1)
+out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
 sha=$(git -C "$repo" rev-parse --short HEAD)
 if [ "$out" = "GATE: PASS @ sha=$sha patch_id=none" ]; then ok "empty diff reports patch_id=none"; else bad "empty diff reports patch_id=none" "$out"; fi
 echo change > "$repo/file.txt"
 git -C "$repo" commit -q -am "slice work"
 pid=$(git -C "$repo" diff main...HEAD | git patch-id --stable | cut -d' ' -f1)
-out=$(cd "$repo" && "$GATE" test 2>&1 | tail -1)
+out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
 sha=$(git -C "$repo" rev-parse --short HEAD)
 if [ -n "$pid" ] && [ "$out" = "GATE: PASS @ sha=$sha patch_id=$pid" ]; then ok "result line carries sha and patch_id"; else bad "result line carries sha and patch_id" "$out"; fi
 git -C "$repo" checkout -q main
@@ -1333,37 +1333,117 @@ echo other > "$repo/other.txt"
 git -C "$repo" add other.txt && git -C "$repo" commit -q -m "sibling lands"
 git -C "$repo" checkout -q slice/S001
 git -C "$repo" rebase -q main
-out=$(cd "$repo" && "$GATE" test 2>&1 | tail -1)
+out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
 newsha=$(git -C "$repo" rev-parse --short HEAD)
 if [ "$newsha" != "$sha" ] && [ "$out" = "GATE: PASS @ sha=$newsha patch_id=$pid" ]; then ok "a clean rebase changes sha, keeps patch_id"; else bad "a clean rebase changes sha, keeps patch_id" "$out"; fi
-echo '{"slices":[]}' > "$repo/vault/task-tree.json"
-git -C "$repo" add vault/task-tree.json && git -C "$repo" commit -q -m "record gate verdict"
-out=$(cd "$repo" && "$GATE" test 2>&1 | tail -1)
+echo "- S001 shipped" > "$repo/vault/stories.md"
+git -C "$repo" add vault/stories.md && git -C "$repo" commit -q -m "harvest a story"
+out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
 case "$out" in
   *"patch_id=$pid") ok "a vault bookkeeping commit on the slice branch keeps patch_id" ;;
   *) bad "a vault bookkeeping commit on the slice branch keeps patch_id" "$out" ;;
 esac
 echo amended > "$repo/file.txt"
 git -C "$repo" commit -q -am "amend slice"
-out=$(cd "$repo" && "$GATE" test 2>&1 | tail -1)
+out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
 case "$out" in
   *"patch_id=$pid"|*"patch_id=none") bad "a content change changes patch_id" "$out" ;;
   *) ok "a content change changes patch_id" ;;
 esac
 printf '# Project\n## Gate\n- gate.test: false\n' > "$repo/vault/project.md"
-out=$(cd "$repo" && "$GATE" test 2>&1 | tail -1)
+out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
 if [ "$out" = "GATE: FAIL (test) @ sha=$(git -C "$repo" rev-parse --short HEAD) patch_id=$(git -C "$repo" diff main...HEAD -- . ':(exclude)vault' | git patch-id --stable | cut -d' ' -f1)" ]; then
   ok "FAIL line carries sha and patch_id"
 else
   bad "FAIL line carries sha and patch_id" "$out"
 fi
 printf '# Project\n## Gate\n- gate.test: true\n' > "$repo/vault/project.md"
-status=0; out=$(cd "$repo" && GATE_BASE=no-such-branch "$GATE" test 2>&1) || status=$?
-if [ "$status" -eq 0 ] && echo "$out" | tail -1 | grep -qx "GATE: PASS @ sha=[0-9a-f]* patch_id=none"; then
+status=0; out=$(cd "$repo" && GATE_BASE=no-such-branch "$GATE" 2>&1) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | tail -1 | grep -qx "GATE: PASS @ sha=[0-9a-f]* patch_id=none skipped=.*"; then
   ok "a missing base reports patch_id=none without failing the gate"
 else
   bad "a missing base reports patch_id=none without failing the gate" "exit $status: $out"
 fi
+rm -rf "$repo"
+
+echo "== gate.sh — only a full gate on a clean tree is a verdict, and it leaves a receipt =="
+repo=$(make_gate_repo '- gate.lint: true
+- gate.test: true')
+git -C "$repo" checkout -q -b slice/S001
+echo change > "$repo/file.txt"
+git -C "$repo" add file.txt && git -C "$repo" commit -q -m "slice work"
+pid=$(git -C "$repo" diff main...HEAD | git patch-id --stable | cut -d' ' -f1)
+receipt="$repo/.git/tbv/gate/$pid"
+status=0; out=$(cd "$repo" && "$GATE" lint test 2>&1) || status=$?
+if [ "$status" -eq 0 ] && [ "$(echo "$out" | tail -1)" = "STEPS: PASS — only lint test, not a gate verdict; gate.sh with no arguments on a clean checkout gives one" ] \
+   && ! echo "$out" | grep -q "^GATE:" && [ ! -e "$receipt" ]; then
+  ok "a run of named steps says it is not a gate verdict and leaves no receipt"
+else
+  bad "a run of named steps says it is not a gate verdict and leaves no receipt" "exit $status: $out"
+fi
+echo wip >> "$repo/file.txt"
+status=0; out=$(cd "$repo" && GATE_ALLOW_DIRTY=1 "$GATE" 2>&1) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | tail -1 | grep -q "^STEPS: PASS — every step, with uncommitted changes, not a gate verdict" && [ ! -e "$receipt" ]; then
+  ok "GATE_ALLOW_DIRTY gives a look, not a verdict, and leaves no receipt"
+else
+  bad "GATE_ALLOW_DIRTY gives a look, not a verdict, and leaves no receipt" "exit $status: $out"
+fi
+git -C "$repo" checkout -q -- file.txt
+status=0; out=$(cd "$repo" && "$GATE" 2>&1) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | tail -1 | grep -q "^GATE: PASS @ sha=[0-9a-f]* patch_id=$pid skipped=types,build,a11y,crap,mutation,scope,contract,arch$" \
+   && [ "$(cat "$receipt")" = "PASS $(git -C "$repo" rev-parse HEAD)" ]; then
+  ok "a full gate names every skipped step on its line and writes a PASS receipt for the patch_id"
+else
+  bad "a full gate names every skipped step on its line and writes a PASS receipt for the patch_id" "exit $status: $out / $(cat "$receipt" 2>&1)"
+fi
+printf '# Project\n## Gate\n- gate.test: false\n' > "$repo/vault/project.md"
+(cd "$repo" && "$GATE" >/dev/null 2>&1)
+if [ "$(cut -d' ' -f1 "$receipt")" = "FAIL" ]; then ok "a later full FAIL at the same patch_id replaces the PASS receipt"; else bad "a later full FAIL at the same patch_id replaces the PASS receipt" "$(cat "$receipt")"; fi
+rm -rf "$repo"
+
+echo "== gate.sh — skips step: a diff that skips, focuses or deletes tests =="
+skips_case() {
+  local desc="$1" want="$2" file="$3" text="$4" allow="${5:-}" repo status out
+  repo=$(make_gate_repo "- gate.test: true${allow:+
+- gate.skips.allow: $allow}")
+  git -C "$repo" checkout -q -b slice/S001
+  mkdir -p "$repo/$(dirname "$file")"
+  printf '%s\n' "$text" > "$repo/$file"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "slice work"
+  status=0; out=$(cd "$repo" && "$GATE" skips 2>&1) || status=$?
+  if [ "$want" = FAIL ] && [ "$status" -eq 1 ] && echo "$out" | grep -q "^skips FAIL" && echo "$out" | grep -qF "  $file:1: $text"; then
+    ok "$desc"
+  elif [ "$want" = PASS ] && [ "$status" -eq 0 ] && echo "$out" | grep -q "^skips PASS"; then
+    ok "$desc"
+  else
+    bad "$desc" "exit $status: $out"
+  fi
+  rm -rf "$repo"
+}
+skips_case "a JS it.skip fails" FAIL src/cart.test.js "it.skip('keeps the cart', () => {})"
+skips_case "a JS test.only fails, since it silently runs one test" FAIL src/cart.test.ts "test.only('keeps the cart', () => {})"
+skips_case "a Jasmine-style fit fails" FAIL spec/cart_spec.js "fit('keeps the cart', () => {})"
+skips_case "pytest's skip mark fails" FAIL tests/test_cart.py "@pytest.mark.skip(reason='flaky')"
+skips_case "pytest's xfail mark fails" FAIL tests/test_cart.py "@pytest.mark.xfail"
+skips_case "a conditional skipif passes" PASS tests/test_cart.py "@pytest.mark.skipif(sys.platform == 'win32', reason='posix paths')"
+skips_case "Go's t.Skip fails" FAIL cart_test.go "	t.Skip(\"later\")"
+skips_case "Rust's #[ignore] fails" FAIL src/cart.rs "#[ignore]"
+skips_case "JUnit's @Disabled fails" FAIL src/test/java/CartTest.java "@Disabled"
+skips_case "xUnit's Skip = fails" FAIL tests/CartTests.cs '[Fact(Skip = "later")]'
+skips_case "a word like skip in plain code passes" PASS src/cart.js "const skip = items.slice(1)"
+skips_case "gate.skips.allow lets a human-reviewed skip through" PASS cart_test.go "	t.Skip(\"needs docker\")" 'cart_test\.go:.*needs docker'
+
+repo=$(make_gate_repo '- gate.test: true')
+mkdir -p "$repo/tests" && echo "def test_cart(): assert True" > "$repo/tests/test_cart.py"
+git -C "$repo" add -A && git -C "$repo" commit -q -m "a test" && git -C "$repo" branch -q -f main HEAD
+git -C "$repo" checkout -q -b slice/S001
+git -C "$repo" rm -q tests/test_cart.py && git -C "$repo" commit -q -m "drop a test"
+status=0; out=$(cd "$repo" && "$GATE" skips 2>&1) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^  tests/test_cart.py: deleted"; then ok "a deleted test file fails"; else bad "a deleted test file fails" "exit $status: $out"; fi
+git -C "$repo" reset -q --hard main
+git -C "$repo" mv tests/test_cart.py tests/test_basket.py && git -C "$repo" commit -q -m "rename a test"
+status=0; out=$(cd "$repo" && "$GATE" skips 2>&1) || status=$?
+if [ "$status" -eq 0 ]; then ok "a renamed test file is not a deletion"; else bad "a renamed test file is not a deletion" "exit $status: $out"; fi
 rm -rf "$repo"
 
 echo "== gate.sh — worktrees =="
@@ -2312,7 +2392,12 @@ slice_change() {
 }
 pid_of() { git -C "$1" diff "main...slice/$2" -- . ':(exclude)vault' | git patch-id --stable | cut -d' ' -f1; }
 rg() { (cd "$1" && shift && "$RISK_GATE" "$@" 2>&1); }
-lg() { (cd "$1" && shift && "$LOG_EVENT" "$@" >/dev/null 2>&1); }
+seed_receipt() { mkdir -p "$1/.git/tbv/gate" && echo "${3:-PASS} $(git -C "$1" rev-parse HEAD)" > "$1/.git/tbv/gate/$2"; }
+lg() {
+  (cd "$1" && shift && "$LOG_EVENT" "$@" >/dev/null 2>&1) || return
+  [ "$3 $4 $5" = "gate PASS --patch-id" ] && seed_receipt "$1" "$6"
+  return 0
+}
 hash_in() { rg "$1" show "$2" | sed -n 's/.*hash=\([0-9a-f]*\).*/\1/p'; }
 seed_approval() {
   mkdir -p "$1/.git/tbv"
@@ -2324,6 +2409,10 @@ guard_in() {
   jq -n --arg cwd "$1" --arg c "$2" --arg a "${3:-}" \
     '{tool_name: "Bash", cwd: $cwd, tool_input: {command: $c}}
      + (if $a == "" then {} else {agent_id: "agent-1", agent_type: $a} end)' | "$GUARD" 2>/dev/null
+}
+write_in() {
+  jq -n --arg cwd "$1" --arg fp "$2" --arg a "$3" \
+    '{tool_name: "Write", cwd: $cwd, tool_input: {file_path: $fp}, agent_id: "agent-1", agent_type: $a}' | "$GUARD" 2>/dev/null
 }
 spawn_in() {
   jq -n --arg cwd "$1" --arg p "$2" --arg m "${3:-}" \
@@ -2495,6 +2584,30 @@ lg "$repo" S001 reviewer REJECTED --patch-id "$P1" --category error-handling
 expect_block "a REJECTED reviewer blocks the merge" guard_in "$repo" 'git merge --squash slice/S001'
 lg "$repo" S001 reviewer APPROVED --patch-id "$P1" --evidence type-check-only
 expect_allow "a low slice merges on gate PASS + reviewer APPROVED, no human (autonomous)" guard_in "$repo" 'git merge --squash slice/S001'
+rm "$repo/.git/tbv/gate/$P1"
+expect_block "a logged gate PASS with no gate.sh receipt behind it blocks the merge" guard_in "$repo" 'git merge --squash slice/S001'
+seed_receipt "$repo" "$P1" FAIL
+expect_block "a logged gate PASS blocks the merge when the last full gate at that patch_id failed" guard_in "$repo" 'git merge --squash slice/S001'
+seed_receipt "$repo" "$P1"
+cp "$repo/vault/project.md" "$repo/project.bak"
+echo '- gate.ci: grep -qx {sha} ci-green.txt' >> "$repo/vault/project.md"
+: > "$repo/ci-green.txt"
+status=0; out=$(rg "$repo" check S001 merge) || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "^ci: gate.ci did not report every job green at slice/S001" && echo "$out" | grep -q "missing: ci"; then
+  ok "with gate.ci set, a slice whose CI is not green at its tip can't merge"
+else
+  bad "with gate.ci set, a slice whose CI is not green at its tip can't merge" "exit $status: $out"
+fi
+git -C "$repo" rev-parse slice/S001 > "$repo/ci-green.txt"
+status=0; out=$(rg "$repo" check S001 merge) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "done: .*ci"; then ok "gate.ci gets the slice tip's full sha as {sha} and a green report lets it merge"; else bad "gate.ci gets the slice tip's full sha as {sha} and a green report lets it merge" "exit $status: $out"; fi
+echo '- gate.ci: none' >> "$repo/project.bak"
+cp "$repo/project.bak" "$repo/vault/project.md"
+status=0; out=$(rg "$repo" check S001 merge) || status=$?
+if [ "$status" -eq 0 ] && ! echo "$out" | grep -q "ci"; then ok "gate.ci: none, as the grill records it for a project with no remote CI, adds no control"; else bad "gate.ci: none, as the grill records it for a project with no remote CI, adds no control" "exit $status: $out"; fi
+rm -f "$repo/project.bak" "$repo/ci-green.txt"
+expect_block "an agent can't write a gate receipt from the shell" guard_in "$repo" "echo PASS > .git/tbv/gate/$P1"
+expect_block "a subagent can't write a gate receipt with a file tool" write_in "$repo" "$repo/.git/tbv/gate/$P1" builder
 lg "$repo" S001 gate FAIL --patch-id "$P1"
 expect_block "a later gate FAIL blocks the merge" guard_in "$repo" 'git merge --squash slice/S001'
 lg "$repo" S001 gate PASS --patch-id "$P1"
@@ -2910,7 +3023,7 @@ if [ "$status" -eq 1 ] && echo "$out" | grep -q "reviewer takes one of: APPROVED
 else
   bad "record-gate refuses a verdict the gate can't give and records nothing" "exit $status: $out"
 fi
-status=0; out=$(in_repo "$d" "$RECORD" S099 automated PASS) || status=$?
+status=0; out=$(in_repo "$d" "$RECORD" S099 automated FAIL) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "S099 is not in vault/task-tree.json"; then ok "record-gate refuses a slice that isn't live"; else bad "record-gate refuses a slice that isn't live" "exit $status: $out"; fi
 status=0; out=$(in_repo "$d" "$RECORD" S010 automated FAIL --gate-line "GATE: PASS @ sha=abc1234 patch_id=$P10") || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "disagrees with the gate line" && [ "$(wc -l < "$d/vault/log.jsonl")" -eq "$before" ]; then
@@ -2918,6 +3031,20 @@ if [ "$status" -eq 1 ] && echo "$out" | grep -q "disagrees with the gate line" &
 else
   bad "record-gate refuses a verdict that contradicts the gate line it was handed" "exit $status: $out"
 fi
+status=0; out=$(in_repo "$d" "$RECORD" S010 automated PASS --gate-line "GATE: PASS @ sha=abc1234 patch_id=$P10") || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "no gate.sh receipt of a PASS at patch_id $P10" && [ "$(wc -l < "$d/vault/log.jsonl")" -eq "$before" ]; then
+  ok "record-gate refuses an automated PASS that gate.sh never wrote a receipt for, however the line reads"
+else
+  bad "record-gate refuses an automated PASS that gate.sh never wrote a receipt for, however the line reads" "exit $status: $out"
+fi
+seed_receipt "$d" "$P10" FAIL
+status=0; out=$(in_repo "$d" "$RECORD" S010 automated PASS --patch-id "$P10") || status=$?
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "no gate.sh receipt of a PASS"; then
+  ok "record-gate refuses a PASS when the last full gate at that patch_id failed"
+else
+  bad "record-gate refuses a PASS when the last full gate at that patch_id failed" "exit $status: $out"
+fi
+seed_receipt "$d" "$P10"
 status=0; out=$(in_repo "$d" "$RECORD" S010 automated PASS --gate-line "GATE: PASS @ sha=abc1234 patch_id=$P10") || status=$?
 last=$(tail -1 "$d/vault/log.jsonl")
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "^RECORDED: S010 automated PASS" \
@@ -2973,6 +3100,7 @@ git -C "$d" worktree add -q "$wt" slice/S011
 echo "cart rewrite" >> "$wt/src/app.txt"
 git -C "$wt" commit -q -am "rewrite the same line"
 P11=$(pid_of "$d" S011)
+seed_receipt "$d" "$P11"
 in_repo "$d" "$RECORD" S011 automated PASS --patch-id "$P11" >/dev/null
 in_repo "$d" "$RECORD" S011 reviewer APPROVED --patch-id "$P11" --evidence unit-test-verified >/dev/null
 main_before=$(git -C "$d" rev-parse main)
@@ -2987,6 +3115,7 @@ git -C "$wt" reset -q --hard main
 mkdir -p "$wt/tests" && echo "share test" > "$wt/tests/share.txt"
 git -C "$wt" add tests/share.txt && git -C "$wt" commit -q -m "rebased onto main"
 P11=$(pid_of "$d" S011)
+seed_receipt "$d" "$P11"
 in_repo "$d" "$RECORD" S011 automated PASS --patch-id "$P11" >/dev/null
 in_repo "$d" "$RECORD" S011 reviewer APPROVED --patch-id "$P11" --evidence unit-test-verified >/dev/null
 git -C "$d" checkout -q -b scratch main
