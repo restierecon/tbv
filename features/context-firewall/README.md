@@ -55,15 +55,29 @@ does any output the firewall can't make smaller.
 | `gate.sh` failure excerpts | A gate step fails | The ≤ `GATE_EXCERPT_LINES` excerpt comes from the test/build/lint compressor instead of `grep`, with no cross-call dedup. Falls back to the old grep/tail excerpt when Python is missing or the log is small. `GATE_FIREWALL=0` turns it off. |
 | `tbv run -- <cmd>` | Cursor, Copilot, a plain terminal, PowerShell | Runs the command, stores it, prints the compact view and exits with the command's exit code. |
 
-The two hooks are Claude Code's: it is the only one of the supported tools whose
-`PostToolUse` hook can replace what the model sees. Under Cursor and GitHub Copilot the
-explicit form does the same job, and the generated agents and the AGENTS.md block tell
-the agent to use it: `~/.tbv/scripts/tbv run -- <command>`.
+Claude Code runs both hooks. The other tools run the part their hooks allow:
 
-Both hook paths were checked end to end against Claude Code 2.1.289 in headless mode:
+| Tool | Hook | What it covers |
+|---|---|---|
+| GitHub Copilot (VS Code and CLI) | `PostToolUse` → `tbv hook` | Replaces a successful shell call's result with the compact view via `modifiedResult`. |
+| Cursor | `preToolUse` (matcher `Shell`) → `tbv pre` | Rewrites one simple command of a compressible type to `tbv run -- <command>` via `updated_input`. Cursor's `postToolUse` can't replace shell output. |
+
+Everything else (pipes and chains in Cursor, failing calls in Copilot) goes through the
+explicit form, which the generated agents and the AGENTS.md block tell the agent to use:
+`~/.tbv/scripts/tbv run -- <command>`.
+
+Duplicate detection is kept per agent: a subagent's output never turns the Director's
+identical run into a `NO NEW INFORMATION` pointer, because the Director never saw it.
+Claude Code and Copilot name the subagent in each hook call (`agent_id`). Cursor doesn't,
+so its rewrite passes no session and never reports duplicates.
+
+Both Claude Code hook paths were checked end to end against Claude Code 2.1.289 in headless mode:
 - a failing `pytest` run arrived at the model as the compact view
 - a successful `git log` chain arrived as the compact view
 - a command matching a `deny` rule was left alone and stayed blocked
+
+The Copilot and Cursor hooks follow those tools' hook references and still need the same
+live check.
 
 ### The rewrite never widens permissions
 
@@ -75,6 +89,9 @@ command**:
 
 A project's `allow` rules count only if you have trusted that workspace
 (`hasTrustDialogAccepted` in `~/.claude.json`), as Claude Code itself requires.
+
+Cursor's rewrite answers `permission: "allow"`, the same answer guard.sh already gives
+every Cursor `preToolUse` call, so it grants nothing guard.sh doesn't.
 
 Anything else is left alone: the normal permission prompt runs, and only the
 `PostToolUse` path applies. That covers:

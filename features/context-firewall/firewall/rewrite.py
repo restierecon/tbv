@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional
 
 from . import config, permissions
 from .classify import classify_argv
-from .hook import ALREADY_COMPACT, TBV_CALL, RAW_REQUEST
+from .hook import ALREADY_COMPACT, TBV_CALL, RAW_REQUEST, session_key
 from .store import ArtifactStore
 
 REWRITE_TYPES = {"test", "build", "lint", "git-diff", "git-log", "git-status", "search", "directory-listing"}
@@ -24,7 +24,8 @@ def self_command() -> Optional[str]:
 
 
 def plan(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-    if payload.get("hook_event_name") not in (None, "PreToolUse") or payload.get("tool_name") != "Bash":
+    cursor = payload.get("hook_event_name") == "preToolUse"
+    if payload.get("hook_event_name") not in (None, "PreToolUse", "preToolUse") or payload.get("tool_name") != ("Shell" if cursor else "Bash"):
         return None
     tool_input = payload.get("tool_input") or {}
     command = str(tool_input.get("command") or "").strip()
@@ -54,12 +55,14 @@ def plan(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     found = classify_argv(argv)
     if found is None or found.type not in REWRITE_TYPES:
         return None
-    if permissions.verdict(command, cwd, str(payload.get("permission_mode") or "default")) != "allow":
+    if not cursor and permissions.verdict(command, cwd, str(payload.get("permission_mode") or "default")) != "allow":
         return None
     me = self_command()
     if me is None:
         return None
-    session = re.sub(r"[^A-Za-z0-9_-]", "", str(payload.get("session_id") or ""))[:80] or "hook"
+    if cursor:
+        return {"permission": "allow", "updated_input": dict(tool_input, command=f"{me} run --origin hook -- {command}")}
+    session = re.sub(r"[^A-Za-z0-9_-]", "", session_key(payload))[:80] or "hook"
     wrapped = f"{me} run --session {session} --origin hook -- {command}"
     return {
         "hookSpecificOutput": {
@@ -72,15 +75,19 @@ def plan(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 
 
 def main(raw: str) -> str:
+    result: Optional[Dict[str, Any]] = None
+    cursor = False
     try:
         payload = json.loads(raw)
         if not isinstance(payload, dict):
             return ""
+        cursor = payload.get("hook_event_name") == "preToolUse"
         result = plan(payload)
     except Exception as exc:
         try:
             ArtifactStore.for_cwd(json.loads(raw).get("cwd", ".")).log_event("failure", error=f"pre: {type(exc).__name__}: {exc}")
         except Exception:
             pass
-        return ""
+    if result is None and cursor:
+        result = {"permission": "allow"}
     return json.dumps(result, ensure_ascii=True) if result else ""
