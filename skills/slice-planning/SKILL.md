@@ -50,6 +50,10 @@ didn't settle that outcome, it is an OPEN QUESTION, not a guess.
 A slice that adds a config value or secret carries a criterion like "startup fails
 with an error naming `<VARIABLE>` when it is unset" (deploy-readiness skill).
 
+A slice that stores, exports or deletes personal data, or adds an admin or permission
+action, carries the criteria the grill settled for it: which action writes which audit
+event, and what erasure and retention remove (audit-and-privacy skill).
+
 ## UI slices
 A slice that renders any part of an approved UI contract (ui-prototype skill) sets
 `"ui_contract": "vault/ui/<feature-slug>/contract.md"`; every other slice sets

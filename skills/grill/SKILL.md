@@ -24,7 +24,8 @@ this order, skipping what's already answered:
    with the human, and record it as an ADR — no slice may carry an open human decision.
    Ask the risk questions too: what could this delete or overwrite, what can't be
    rolled back, which secrets, money or personal data does it touch, how many users does
-   a mistake reach? The answers become each slice's hazards, rollback and safeguards
+   a mistake reach? For personal data, settle why each field is stored, how long it is
+   kept, how it is erased and which actions are audited (audit-and-privacy skill). The answers become each slice's hazards, rollback and safeguards
    (risk-gate skill), and a critical one needs the human's authorization before it builds.
 7. **UI impact** — does anything a user sees or clicks change? Classify it
    none / minor / major (ui-prototype skill). Anything but none: run that skill now —

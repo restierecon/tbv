@@ -67,6 +67,8 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
       or on a write without an idempotency key (resilience skill)
 - [ ] Every config value the diff adds is checked at startup and has no default if it is
       a secret or endpoint; no liveness check calls a dependency (deploy-readiness skill)
+- [ ] No personal data in logs, errors or audit events; an audited action writes its
+      event in the same transaction; no audit row updated or deleted (audit-and-privacy skill)
 - [ ] Tests are fast: each criterion proven at the lowest layer that can, at most one
       browser-driven test, no real waiting (sleep, a TTL waited out), no per-test
       rebuild of expensive setup. With gate.test.focus set, time the slice's own
