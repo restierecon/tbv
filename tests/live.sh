@@ -50,7 +50,7 @@ run_hook_in() {
   local cmd
   cmd=$(hook "$2" "$3" "$4")
   [ -n "$cmd" ] || { echo "no $4 hook for $3 in $2's config"; return 9; }
-  printf '%s' "$5" | in_demo env -u CLAUDE_CODE_REMOTE CLAUDE_CODE_ENTRYPOINT=cli "$HOSTS/$1" -c "$cmd" 2>&1
+  printf '%s' "$5" | in_demo env -u CLAUDE_CODE_REMOTE CLAUDE_CODE_ENTRYPOINT=cli "$HOSTS/$1" -c "$cmd; exit \$?" 2>&1
 }
 
 check() {
