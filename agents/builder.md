@@ -62,6 +62,9 @@ with a line range, not whole.
   log event per outcome with the request ID, outcome and duration, through the
   project's existing logger (observability skill) — plain print/no-op logging leaves
   that criterion NOT MET, same as an untested failure mode
+- Every outbound call has a timeout; retries are bounded, backed off, and only for
+  transient failures on calls safe to repeat; a retried write carries one idempotency
+  key and a consumer ignores a duplicate message (resilience skill)
 
 ## Forbidden (build this way from the start — the reviewer REJECTs any of these)
 - Speculative abstraction: interfaces with one implementation, forwarding wrappers,
