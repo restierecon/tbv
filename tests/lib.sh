@@ -3,7 +3,7 @@
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [ -z "${TBV_BUILD:-}" ]; then
   TBV_BUILD=$(mktemp -d)
-  "$REPO/assemble.sh" "$TBV_BUILD"
+  "$REPO/scripts/assemble.sh" "$TBV_BUILD"
 fi
 ROOT="$TBV_BUILD"
 
@@ -16,7 +16,7 @@ GENERATE="$ROOT/scripts/generate-agents.sh"
 AGENTS_MD="$ROOT/scripts/agents-md.sh"
 LOG_EVENT="$ROOT/scripts/log-event.sh"
 FIND_COMMENTS="$ROOT/scripts/find-comments.sh"
-INSTALL="$REPO/install.sh"
+INSTALL="$REPO/scripts/install.sh"
 TBV_GUARD="$ROOT/scripts/tbv-guard.sh"
 
 pass=0

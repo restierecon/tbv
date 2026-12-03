@@ -33,7 +33,7 @@ changes to the setup.
 
 ## Routing a proposal once a human accepts it
 - **scope: global** — the change lands in the tbv setup repo, not this
-  project: edit there, re-run `./install.sh` (it regenerates every tool's
+  project: edit there, re-run `./scripts/install.sh` (it regenerates every tool's
   agents), re-run the eval the proposal names. A manifest change without a fresh
   scorecard doesn't count toward the dial.
 - **scope: project** — grilled and planned like any feature (a lint rule or gate step

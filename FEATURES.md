@@ -1,6 +1,6 @@
 # Features
 
-Where each TBV feature lives. Read this before searching the code. Each feature is one folder, `features/<id>/`, holding its `scripts/`, `skills/`, `agents/`, and `tests/`, and a `verify.sh` that runs it end to end against a real install (`tests/live.sh`) where it has behaviour of its own; `assemble.sh` gathers them into the flat `~/.tbv` layout the tools load. Every tracked file belongs to a feature; `codebase-graph.py features` checks it in CI and in the gate.
+Where each TBV feature lives. Read this before searching the code. Each feature is one folder, `features/<id>/`, holding its `scripts/`, `skills/`, `agents/`, and `tests/`, and a `verify.sh` that runs it end to end against a real install (`tests/live.sh`) where it has behaviour of its own; `scripts/assemble.sh` gathers them into the flat `~/.tbv` layout the tools load. Every tracked file belongs to a feature; `codebase-graph.py features` checks it in CI and in the gate.
 
 ## protocol - Protocol and agents
 The Director's rules and the six agents it dispatches: planner, tester, builder, reviewer, auditor and retro.
@@ -11,7 +11,7 @@ The Director's rules and the six agents it dispatches: planner, tester, builder,
 
 ## install - Install and tool adapters
 One install in `~/.tbv`, with an adapter for Claude Code, GitHub Copilot and Cursor.
-- code: features/install/, install.sh, assemble.sh
+- code: features/install/, scripts/
 - tests: features/install/tests/
 - docs: README.md#tools, README.md#windows, features/install/editor-checklist.md
 - verify: features/install/verify.sh

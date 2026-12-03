@@ -14,7 +14,7 @@ macOS or Linux:
 
 ```bash
 git clone https://github.com/restierecon/tbv ~/claude-setup
-cd ~/claude-setup && ./install.sh
+cd ~/claude-setup && ./scripts/install.sh
 brew install jq gitleaks semgrep   # guardrail dependencies; on Linux, your package manager
 ```
 
@@ -26,7 +26,7 @@ The installer puts everything in `~/.tbv` and then sets up each tool it finds:
 | GitHub Copilot (VS Code, CLI) | always | `~/.copilot/agents/`, `skills/`, `hooks/tbv.json` |
 | Cursor | `~/.cursor` exists or `cursor` is on PATH | `~/.cursor/agents/`, `skills/`, `hooks.json` |
 
-To choose yourself: `TBV_TOOLS=cursor ./install.sh`, or any comma-separated mix of
+To choose yourself: `TBV_TOOLS=cursor ./scripts/install.sh`, or any comma-separated mix of
 `claude`, `copilot` and `cursor`. A tool left out gets no files at all.
 
 Already have a `~/.claude/settings.json`? The installer adds this setup's hooks and
@@ -42,7 +42,7 @@ No jq and no admin rights? `install.sh` fetches the official jq 1.8.1 binary int
 there (see [jq without admin rights](#jq-without-admin-rights)).
 
 Windows: install [Git for Windows](https://git-scm.com/downloads/win), then run the same
-clone and `./install.sh` in **Git Bash**, or work inside WSL, which is Linux. Guardrail
+clone and `./scripts/install.sh` in **Git Bash**, or work inside WSL, which is Linux. Guardrail
 dependencies: `winget install jqlang.jq` and `winget install Gitleaks.Gitleaks`. Each
 tool needs one setting there; see [Windows](#windows).
 
@@ -64,8 +64,7 @@ builds. Nothing after the grill should need you unless a slice escalates.
 |---|---|
 | FEATURES.md | Every feature and the folder it lives in. Start here; CI fails a file no feature covers |
 | features/`<id>`/ | One folder per feature, holding its `scripts/`, `skills/`, `agents/` and `tests/` |
-| assemble.sh | Gathers every feature folder into the flat layout below; install.sh and the tests use it |
-| install.sh | Assembles, copies the result to `~/.tbv`, and sets up each tool |
+| scripts/ | `assemble.sh` gathers every feature folder into the flat layout below (`install.sh` and the tests use it); `install.sh` assembles, copies the result to `~/.tbv`, and sets up each tool |
 | tests/ | `run.sh` runs every feature's tests, only the features you name (`tests/run.sh gate risk-gate`), every feature but those (`tests/run.sh --except gate risk-gate`), or only those your change affects (`tests/run.sh --affected`); `lib.sh` holds the shared helpers; `verify.sh` runs every feature's live `verify.sh`, built on `live.sh` (a scratch install and demo project) |
 
 Installed layout in `~/.tbv`, assembled from the feature folders:
@@ -106,7 +105,7 @@ log since the last retro (process lens). It only reports a failure that recurred
 two or more slices. It names the rule that let the failure through and proposes the
 strongest fix: a check that fails mechanically before more manifest text. Proposals go
 to `pending-review.md`; nothing is applied without you. Accepted global fixes land in
-this repo; re-run `./install.sh` and the eval the proposal names. If the same category
+this repo; re-run `./scripts/install.sh` and the eval the proposal names. If the same category
 fails in two slices before the counter comes round, `log-event.sh` prints `RETRO DUE`
 and the retro runs before the next builder. Run it by hand with `/learning-loop`.
 
@@ -903,9 +902,9 @@ in one line, when:
 
 | It says | Meaning | Fix |
 |---|---|---|
-| `outdated` | The clone has newer commits than the install: you pulled and didn't install | `./install.sh` in the clone |
+| `outdated` | The clone has newer commits than the install: you pulled and didn't install | `./scripts/install.sh` in the clone |
 | `update available` | The remote is ahead of the clone | `~/.tbv/scripts/tbv update` |
-| `modified` | An installed file was edited or deleted since the install | `./install.sh` in the clone |
+| `modified` | An installed file was edited or deleted since the install | `./scripts/install.sh` in the clone |
 | `too old for this project` | The project's `tbv/project.md` pins a newer harness (`- harness: <date> (<commit>)`) | `~/.tbv/scripts/tbv update` |
 
 `tbv update` fast-forwards the clone and runs its `install.sh`; it refuses a clone with
@@ -920,7 +919,7 @@ the other three checks are local.
 check: /init-codebase adds a SessionStart hook to the project's `.claude/settings.json`
 that speaks only when `~/.tbv/scripts/harness.sh` is missing, and names the
 repository to clone. That covers a teammate's laptop and a fresh cloud container. For
-cloud sessions, put the clone and `./install.sh` in the environment's setup script so
+cloud sessions, put the clone and `./scripts/install.sh` in the environment's setup script so
 the harness is there before the session starts.
 
 Limits: the check knows nothing about a clone that was deleted or installed from a
@@ -1039,7 +1038,7 @@ git add .github && git commit -m "chore: set up tbv for the Copilot cloud agent"
 
 It writes:
 - `.github/workflows/copilot-setup-steps.yml`: the `copilot-setup-steps` job clones tbv
-  at the commit you have installed and runs `TBV_TOOLS=copilot ./install.sh` on the
+  at the commit you have installed and runs `TBV_TOOLS=copilot ./scripts/install.sh` on the
   runner, so gate.sh, the scripts, the agents and the skills are there before the agent
   starts.
 - `.github/hooks/tbv.json`: the same scripts on the same events. On the runner each hook
@@ -1201,7 +1200,7 @@ through the gate and need those toolchains, so `tests/run.sh` leaves them to CI.
 
 ## Iterating
 This repo IS your dotfiles for all three tools.
-Edit a feature's files under `features/<id>/`, re-run ./install.sh, re-run the evals, commit. The setup
+Edit a feature's files under `features/<id>/`, re-run ./scripts/install.sh, re-run the evals, commit. The setup
 improves as you use it. Re-running install.sh also regenerates
 `~/.claude/agents/`, `~/.copilot/agents/` and `~/.cursor/agents/` from whatever's currently in `features/*/agents/` — that output is pure
 derived content, never hand-edit it directly.

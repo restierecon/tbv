@@ -86,7 +86,7 @@ jobs:
           sudo apt-get install -y -q jq >/dev/null 2>&1 || true
           git clone -q $source "\$HOME/tbv-setup"
           git -C "\$HOME/tbv-setup" checkout -q --detach $ref
-          TBV_TOOLS=copilot TBV_OFFLINE=1 "\$HOME/tbv-setup/install.sh"
+          TBV_TOOLS=copilot TBV_OFFLINE=1 "\$HOME/tbv-setup/scripts/install.sh"
           rm -f "\$HOME/.copilot/hooks/tbv.json"
           echo "TBV_AGENT=1" >> "\$GITHUB_ENV"
 YAML

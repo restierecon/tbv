@@ -15,7 +15,7 @@ jobs:
       - name: shellcheck
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q shellcheck jq
-          shellcheck features/*/scripts/*.sh features/context-firewall/scripts/tbv features/*/tests/*.sh features/*/verify.sh tests/*.sh install.sh assemble.sh
+          shellcheck features/*/scripts/*.sh features/context-firewall/scripts/tbv features/*/tests/*.sh features/*/verify.sh tests/*.sh scripts/*.sh
       - name: no comments in this repo's code
         run: features/gate/scripts/find-comments.sh $(git ls-files '*.sh' '*.py' '*.yml' '*.yaml' | grep -v '/tests/fixtures/')
       - uses: actions/setup-python@v6
@@ -32,13 +32,13 @@ jobs:
         run: python -m unittest discover -s features/context-firewall/tests -p 'test_*.py'
       - name: manifest validation
         run: |
-          ./assemble.sh "$RUNNER_TEMP/tbv"
+          ./scripts/assemble.sh "$RUNNER_TEMP/tbv"
           "$RUNNER_TEMP/tbv/scripts/validate-manifests.sh"
       - name: every file belongs to a feature in FEATURES.md
         run: python features/codebase-map/scripts/codebase-graph.py features
       - name: scripts are executable in the repo
         run: |
-          bad=$(git ls-files -s ':(glob)features/*/scripts/*.sh' ':(glob)features/*/scripts/*.py' ':(glob)features/*/tests/*.sh' ':(glob)features/*/verify.sh' tests/run.sh tests/verify.sh install.sh assemble.sh | grep -v ^100755 || true)
+          bad=$(git ls-files -s ':(glob)features/*/scripts/*.sh' ':(glob)features/*/scripts/*.py' ':(glob)features/*/tests/*.sh' ':(glob)features/*/verify.sh' tests/run.sh tests/verify.sh scripts/install.sh scripts/assemble.sh | grep -v ^100755 || true)
           if [ -n "$bad" ]; then echo "not executable: $bad"; exit 1; fi
       - name: settings.json is valid JSON
         run: jq empty features/install/settings.json
@@ -132,7 +132,7 @@ jobs:
       - name: install from Git Bash and make a demo project
         if: matrix.full && runner.os == 'Windows'
         run: |
-          ./install.sh >/dev/null
+          ./scripts/install.sh >/dev/null
           demo="$(cygpath -u "$RUNNER_TEMP")/demo"
           git init -q -b main "$demo"
           git -C "$demo" config user.email ci@example.com

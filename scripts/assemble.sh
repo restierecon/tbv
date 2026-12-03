@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 
-REPO="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${1:?usage: assemble.sh <dir>}"
 
 mkdir -p "$OUT"/{agents,scripts,skills,context-firewall}
