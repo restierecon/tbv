@@ -18,7 +18,7 @@ Systematic debugging with structured triage. When something breaks, stop adding 
 - An error appears in logs or console
 - Something worked before and stopped working
 
-**In a vault-tracked project running the Autonomous Engineering Protocol**, run tests
+**In a tbv-tracked project running the Autonomous Engineering Protocol**, run tests
 through the gate, not the raw runner commands shown below:
 `~/.tbv/scripts/gate.sh test -- <test file or id>` for one test (needs
 `gate.test.focus`), `gate.sh test` for the suite. A fix that needs files outside the

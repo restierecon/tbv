@@ -6,7 +6,7 @@ usage() {
   echo "usage: cloud-agent.sh [--with-agents] [--source <git url>] [--ref <commit>] [project-dir]" >&2
   echo "  writes what GitHub Copilot's cloud agent needs into the project, for you to commit:" >&2
   echo "    .github/workflows/copilot-setup-steps.yml  installs tbv on the agent's runner" >&2
-  echo "    .github/hooks/tbv.json                     runs the guard, vault-guard, lint, context firewall and checkpoint hooks there" >&2
+  echo "    .github/hooks/tbv.json                     runs the guard, tbv-guard, lint, context firewall and checkpoint hooks there" >&2
   echo "    .github/agents/*.agent.md                  the agents, with --with-agents" >&2
   exit 2
 }
@@ -106,10 +106,10 @@ jq -n '
     version: 1,
     hooks: {
       SessionStart: [run("session-start.sh")],
-      PreToolUse:   [run("guard.sh"), run("vault-guard.sh")],
-      PostToolUse:  [run("lint.sh"), run("vault-guard.sh"), run("tbv"; " hook")],
-      PostToolUseFailure: [run("vault-guard.sh")],
-      SubagentStop: [run("vault-guard.sh")],
+      PreToolUse:   [run("guard.sh"), run("tbv-guard.sh")],
+      PostToolUse:  [run("lint.sh"), run("tbv-guard.sh"), run("tbv"; " hook")],
+      PostToolUseFailure: [run("tbv-guard.sh")],
+      SubagentStop: [run("tbv-guard.sh")],
       Stop:         [run("checkpoint.sh")]
     }
   }' > "$tmp"

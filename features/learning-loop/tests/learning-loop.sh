@@ -6,11 +6,11 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 echo "== log-event.sh — structured, append-only log =="
 repo=$(make_repo)
-: > "$repo/vault/log.jsonl"
-echo "hand-written line from before the script" >> "$repo/vault/log.jsonl"
+: > "$repo/tbv/log.jsonl"
+echo "hand-written line from before the script" >> "$repo/tbv/log.jsonl"
 out=$(cd "$repo" && "$LOG_EVENT" S001 reviewer REJECTED --sha abc123 --attempt 1 --category error-handling \
   --signal "$(printf 'app.py:3 CRITICAL bare except\nswallows')" 2>&1)
-line=$(tail -1 "$repo/vault/log.jsonl")
+line=$(tail -1 "$repo/tbv/log.jsonl")
 if [ -z "$out" ] && echo "$line" | jq -e '.slice == "S001" and .event == "reviewer" and .verdict == "REJECTED"
      and .sha == "abc123" and .attempt == 1 and .categories == ["error-handling"]
      and .signals == ["app.py:3 CRITICAL bare except swallows"]' >/dev/null 2>&1; then
@@ -20,13 +20,13 @@ else
 fi
 long=$(printf 'x%.0s' $(seq 1 300))
 (cd "$repo" && "$LOG_EVENT" S002 reviewer REJECTED --signal a --signal b --signal c --signal d --signal e --signal f --signal "$long" >/dev/null)
-if tail -1 "$repo/vault/log.jsonl" | jq -e '(.signals | length) == 5' >/dev/null; then ok "caps signals at five"; else bad "caps signals at five" "$(tail -1 "$repo/vault/log.jsonl")"; fi
+if tail -1 "$repo/tbv/log.jsonl" | jq -e '(.signals | length) == 5' >/dev/null; then ok "caps signals at five"; else bad "caps signals at five" "$(tail -1 "$repo/tbv/log.jsonl")"; fi
 (cd "$repo" && "$LOG_EVENT" S002 reviewer REJECTED --signal "$long" >/dev/null)
-if tail -1 "$repo/vault/log.jsonl" | jq -e '(.signals[0] | length) == 200' >/dev/null; then ok "truncates a signal to 200 chars"; else bad "truncates a signal to 200 chars" "$(tail -1 "$repo/vault/log.jsonl")"; fi
-before=$(wc -l < "$repo/vault/log.jsonl")
+if tail -1 "$repo/tbv/log.jsonl" | jq -e '(.signals[0] | length) == 200' >/dev/null; then ok "truncates a signal to 200 chars"; else bad "truncates a signal to 200 chars" "$(tail -1 "$repo/tbv/log.jsonl")"; fi
+before=$(wc -l < "$repo/tbv/log.jsonl")
 s1=0; (cd "$repo" && "$LOG_EVENT" S001 bogus X >/dev/null 2>&1) || s1=$?
 s2=0; (cd "$repo" && "$LOG_EVENT" S001 reviewer X --category nope >/dev/null 2>&1) || s2=$?
-if [ "$s1" -eq 1 ] && [ "$s2" -eq 1 ] && [ "$(wc -l < "$repo/vault/log.jsonl")" -eq "$before" ]; then
+if [ "$s1" -eq 1 ] && [ "$s2" -eq 1 ] && [ "$(wc -l < "$repo/tbv/log.jsonl")" -eq "$before" ]; then
   ok "rejects an unknown event or category and writes nothing"
 else
   bad "rejects an unknown event or category and writes nothing" "exits $s1/$s2"
@@ -44,27 +44,27 @@ out=$(cd "$repo" && "$LOG_EVENT" S004 reviewer REJECTED --category error-handlin
 if [ -z "$out" ]; then ok "a retro line closes the window"; else bad "a retro line closes the window" "$out"; fi
 git -C "$repo" worktree add -q "$repo/.worktrees/S005" -b slice/S005
 (cd "$repo/.worktrees/S005" && "$LOG_EVENT" S005 gate PASS --sha def456 >/dev/null)
-if tail -1 "$repo/vault/log.jsonl" | jq -e '.slice == "S005"' >/dev/null && [ ! -s "$repo/.worktrees/S005/vault/log.jsonl" ]; then
+if tail -1 "$repo/tbv/log.jsonl" | jq -e '.slice == "S005"' >/dev/null && [ ! -s "$repo/.worktrees/S005/tbv/log.jsonl" ]; then
   ok "writes to the main checkout's log from inside a worktree"
 else
-  bad "writes to the main checkout's log from inside a worktree" "$(tail -1 "$repo/vault/log.jsonl")"
+  bad "writes to the main checkout's log from inside a worktree" "$(tail -1 "$repo/tbv/log.jsonl")"
 fi
 (cd "$repo" && "$LOG_EVENT" S006 reviewer APPROVED --sha abc123 --patch-id 0f1e2d --evidence unit-test-verified >/dev/null)
-if tail -1 "$repo/vault/log.jsonl" | jq -e '.patch_id == "0f1e2d" and .evidence == "unit-test-verified" and .sha == "abc123"' >/dev/null; then
+if tail -1 "$repo/tbv/log.jsonl" | jq -e '.patch_id == "0f1e2d" and .evidence == "unit-test-verified" and .sha == "abc123"' >/dev/null; then
   ok "records patch_id and evidence beside sha"
 else
-  bad "records patch_id and evidence beside sha" "$(tail -1 "$repo/vault/log.jsonl")"
+  bad "records patch_id and evidence beside sha" "$(tail -1 "$repo/tbv/log.jsonl")"
 fi
-before=$(wc -l < "$repo/vault/log.jsonl")
+before=$(wc -l < "$repo/tbv/log.jsonl")
 status=0; (cd "$repo" && "$LOG_EVENT" S006 reviewer APPROVED --evidence looked-fine >/dev/null 2>&1) || status=$?
-if [ "$status" -eq 1 ] && [ "$(wc -l < "$repo/vault/log.jsonl")" -eq "$before" ]; then
+if [ "$status" -eq 1 ] && [ "$(wc -l < "$repo/tbv/log.jsonl")" -eq "$before" ]; then
   ok "rejects an evidence rung outside the ladder and writes nothing"
 else
   bad "rejects an evidence rung outside the ladder and writes nothing" "exit $status"
 fi
-rm -rf "$repo/vault"
+rm -rf "$repo/tbv"
 status=0; (cd "$repo" && "$LOG_EVENT" S001 gate PASS >/dev/null 2>&1) || status=$?
-if [ "$status" -eq 1 ]; then ok "fails without a vault"; else bad "fails without a vault" "exit $status"; fi
+if [ "$status" -eq 1 ]; then ok "fails without tbv/"; else bad "fails without tbv/" "exit $status"; fi
 rm -rf "$repo"
 
 echo "== wave checkpoint + retro wiring (protocol prose) =="

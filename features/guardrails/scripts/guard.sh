@@ -135,18 +135,18 @@ protected_name() {
   echo "$1" | lower | grep -qE "$2"
 }
 
-vault_project() {
+tbv_project() {
   local dir common
   dir=$(field '.cwd')
   [ -n "$dir" ] && [ -d "$dir" ] || dir=.
   common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
-  [ -d "$(dirname "$common")/vault" ]
+  [ -d "$(dirname "$common")/tbv" ]
 }
 
-HUMAN_ONLY_MSG="BLOCKED: approvals and the risk policy are human-only. A human runs ~/.tbv/scripts/tbv approve in their own terminal (or sends tbv approve <ID> as a chat message, which a hook handles before you see it), never through an agent, and edits vault/risk-policy.json themselves. Gate receipts in .git/tbv/gate come only from running gate.sh. Tell the human what needs their decision and continue with other work."
+HUMAN_ONLY_MSG="BLOCKED: approvals and the risk policy are human-only. A human runs ~/.tbv/scripts/tbv approve in their own terminal (or sends tbv approve <ID> as a chat message, which a hook handles before you see it), never through an agent, and edits tbv/risk-policy.json themselves. Gate receipts in .git/tbv/gate come only from running gate.sh. Tell the human what needs their decision and continue with other work."
 
 human_only_path() {
-  echo "$1" | lower | grep -qE '(^|/)vault/risk-policy\.json$|(^|/)\.git/(tbv|skeletoncrew-vault-guard)(/|$)'
+  echo "$1" | lower | grep -qE '(^|/)tbv/risk-policy\.json$|(^|/)\.git/(tbv|tbv-guard-state)(/|$)'
 }
 
 lexical() {
@@ -192,7 +192,7 @@ file_forms() {
   resolve_file "$p"
 }
 
-FAKE_HUMAN_MSG="BLOCKED: in a vault project an agent may not allocate a pseudo-terminal or scrub its environment (script, expect, unbuffer, pty, CLAUDECODE, CURSOR_AGENT, COPILOT_AGENT, TBV_AGENT, env -i) — those are the means to pass for a human at tbv approve. Tell the human what needs their decision and continue with other work."
+FAKE_HUMAN_MSG="BLOCKED: in a TBV project an agent may not allocate a pseudo-terminal or scrub its environment (script, expect, unbuffer, pty, CLAUDECODE, CURSOR_AGENT, COPILOT_AGENT, TBV_AGENT, env -i) — those are the means to pass for a human at tbv approve. Tell the human what needs their decision and continue with other work."
 
 fakes_human() {
   local seg words
@@ -216,12 +216,12 @@ repo_dirs() {
 
 sensitive_paths() {
   local d f
-  for d in "$g_common/tbv" "$g_common/skeletoncrew-vault-guard"; do
+  for d in "$g_common/tbv" "$g_common/tbv-guard-state"; do
     printf '%s\n' "$d"
     [ -d "$d" ] && for f in "$d"/* "$d"/.[!.]*; do [ -e "$f" ] && printf '%s\n' "$f"; done
   done
-  printf '%s\n' "$g_root/vault/risk-policy.json" "$g_common/tbv/approvals.jsonl" "$(cd -P "$here" && pwd -P)/approve.sh" "$(cd -P "$here" && pwd -P)/approve-chat.sh" "$(cd -P "$here" && pwd -P)/approve-lib.sh"
-  [ "${1:-}" = subagent ] && printf '%s\n' "$g_root/vault" "$g_root/vault/task-tree.json" "$g_root/vault/log.jsonl"
+  printf '%s\n' "$g_root/tbv/risk-policy.json" "$g_common/tbv/approvals.jsonl" "$(cd -P "$here" && pwd -P)/approve.sh" "$(cd -P "$here" && pwd -P)/approve-chat.sh" "$(cd -P "$here" && pwd -P)/approve-lib.sh"
+  [ "${1:-}" = subagent ] && printf '%s\n' "$g_root/tbv" "$g_root/tbv/task-tree.json" "$g_root/tbv/log.jsonl"
 }
 
 component_match() {
@@ -312,25 +312,25 @@ if [ -n "$agent_id" ]; then
     protected_name "$file_path" 'task-tree\.json' \
       && block "BLOCKED: task-tree.json is written by the Director only. Return your verdict as text."
     protected_name "$file_path" 'log\.jsonl' \
-      && block "BLOCKED: vault/log.jsonl is written by the Director only (log-event.sh). Return your verdict as text."
+      && block "BLOCKED: tbv/log.jsonl is written by the Director only (log-event.sh). Return your verdict as text."
   fi
   if [ "$tool" = "Bash" ]; then
     plain=$(normalize "$cmd")
     protected_name "$plain" 'log-event' \
-      && block "BLOCKED: vault/log.jsonl is written by the Director only (log-event.sh). Return your verdict as text."
+      && block "BLOCKED: tbv/log.jsonl is written by the Director only (log-event.sh). Return your verdict as text."
     protected_name "$plain" 'record-gate|land-slice|adopt-plan' \
       && block "BLOCKED: record-gate.sh, land-slice.sh and adopt-plan.sh are the Director's: they write task-tree.json and log.jsonl and land slices. Return your verdict as text."
-    protected_name "$plain" 'risk-gate' && ! read_only_shell "$plain" && vault_project \
+    protected_name "$plain" 'risk-gate' && ! read_only_shell "$plain" && tbv_project \
       && block "BLOCKED: risk-gate.sh is the Director's: it records risk assessments and judges merges. If your work needs files outside the approved scope, stop and report SCOPE-EXPANSION."
-    if ! read_only_shell "$plain" && vault_project && touches_sensitive "$cmd" subagent; then
-      block "BLOCKED: a subagent's shell commands may only read vault/ and may not touch the human-only approvals or risk policy. Use the Write tool for a vault file your manifest names."
+    if ! read_only_shell "$plain" && tbv_project && touches_sensitive "$cmd" subagent; then
+      block "BLOCKED: a subagent's shell commands may only read tbv/ and may not touch the human-only approvals or risk policy. Use the Write tool for a tbv/ file your manifest names."
     fi
-    if protected_name "$plain" 'vault|task-tree|log\.jsonl' && ! read_only_shell "$plain"; then
+    if protected_name "$plain" '(^|[^[:alnum:]_.-])tbv(/|$|[[:space:]]*[;&|)])|task-tree|log\.jsonl' && ! read_only_shell "$plain"; then
       protected_name "$plain" 'task-tree' \
         && block "BLOCKED: task-tree.json is written by the Director only. Return your verdict as text."
       protected_name "$plain" 'log\.jsonl' \
-        && block "BLOCKED: vault/log.jsonl is written by the Director only (log-event.sh). Return your verdict as text."
-      block "BLOCKED: a subagent's shell commands may only read vault/ (cat, grep, jq, git diff/log/show, no redirects). Use the Write tool for a vault file your manifest names."
+        && block "BLOCKED: tbv/log.jsonl is written by the Director only (log-event.sh). Return your verdict as text."
+      block "BLOCKED: a subagent's shell commands may only read tbv/ (cat, grep, jq, git diff/log/show, no redirects). Use the Write tool for a tbv/ file your manifest names."
     fi
   fi
 fi
@@ -340,8 +340,8 @@ task_tree() {
   dir=$(field '.cwd')
   [ -n "$dir" ] && [ -d "$dir" ] || dir=.
   common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
-  [ -f "$(dirname "$common")/vault/task-tree.json" ] || return 1
-  printf '%s\n' "$(dirname "$common")/vault/task-tree.json"
+  [ -f "$(dirname "$common")/tbv/task-tree.json" ] || return 1
+  printf '%s\n' "$(dirname "$common")/tbv/task-tree.json"
 }
 
 require_hardening() {
@@ -355,10 +355,10 @@ require_hardening() {
     | if ($s | length) == 0 then "NOSLICE"
       elif ($s[0].auditor_triggers | type) != "array" then "NOFIELD"
       else $s[0].auditor_triggers | join(", ") end' "$tree" 2>/dev/null) \
-    || block "BLOCKED: vault/task-tree.json is not valid JSON, so the builder brief's hardening can't be checked. Failing closed."
+    || block "BLOCKED: tbv/task-tree.json is not valid JSON, so the builder brief's hardening can't be checked. Failing closed."
   case "$triggers" in
-    NOSLICE) block "BLOCKED: SLICE $slice is not in vault/task-tree.json. Copy the approved slice in before dispatching its builder." ;;
-    NOFIELD) block "BLOCKED: slice $slice in vault/task-tree.json has no auditor_triggers. Add the trust boundaries it crosses, [] for none (slice-planning skill)." ;;
+    NOSLICE) block "BLOCKED: SLICE $slice is not in tbv/task-tree.json. Copy the approved slice in before dispatching its builder." ;;
+    NOFIELD) block "BLOCKED: slice $slice in tbv/task-tree.json has no auditor_triggers. Add the trust boundaries it crosses, [] for none (slice-planning skill)." ;;
     "") return 0 ;;
   esac
   printf '%s\n' "$1" | awk '/^[A-Z]+:/ { on = ($0 ~ /^STANDING:/) } on' | grep -q 'harden-diff' \
@@ -370,11 +370,11 @@ require_ui_contract() {
   tree=$(task_tree) || return 0
   slice=$(printf '%s\n' "$1" | sed -n 's/^SLICE:[[:space:]]*\([^[:space:]]*\).*/\1/p' | head -1)
   contract=$(jq -r --arg id "$slice" '[.slices[]? | select(.id == $id)][0].ui_contract // empty | strings' "$tree" 2>/dev/null) \
-    || block "BLOCKED: vault/task-tree.json is not valid JSON, so the builder brief's UI contract can't be checked. Failing closed."
+    || block "BLOCKED: tbv/task-tree.json is not valid JSON, so the builder brief's UI contract can't be checked. Failing closed."
   [ -n "$contract" ] || return 0
   root=$(dirname "$(dirname "$tree")")
   verdict=$(cd "$root" && "$here/ui-approval.sh" check "$contract" 2>&1) \
-    || block "BLOCKED: slice $slice builds to a UI design no human has approved as it stands — ${verdict#UI: }. Put the command in vault/flags/pending-review.md and continue with other work."
+    || block "BLOCKED: slice $slice builds to a UI design no human has approved as it stands — ${verdict#UI: }. Put the command in tbv/flags/pending-review.md and continue with other work."
   standing=$(printf '%s\n' "$1" | awk '/^[A-Z]+:/ { on = ($0 ~ /^STANDING:/) } on')
   if ! printf '%s\n' "$standing" | grep -q 'frontend-ui-engineering' || ! printf '%s\n' "$standing" | grep -qF "$contract"; then
     block "BLOCKED: slice $slice renders UI, so the builder brief's STANDING must name the frontend-ui-engineering skill and the approved contract $contract (brief-contract skill)."
@@ -415,7 +415,7 @@ if [ "$tool" = "Agent" ]; then
         printf '%s\n' "$prompt" | grep -q "^$h:" || missing+=("$h")
       done
       [ ${#missing[@]} -gt 0 ] \
-        && block "BLOCKED: brief is missing required header(s): ${missing[*]}. See the brief-contract skill; STANDING pastes vault/standing-orders.md verbatim."
+        && block "BLOCKED: brief is missing required header(s): ${missing[*]}. See the brief-contract skill; STANDING pastes tbv/standing-orders.md verbatim."
       if [ "$subagent" = "builder" ]; then
         require_hardening "$prompt"
         require_ui_contract "$prompt"
@@ -452,12 +452,12 @@ if secret_in_shell "$plain"; then
   block "BLOCKED: this command touches a secret (.env, key, secrets/). Ask the human for the value you need instead."
 fi
 
-if protected_name "$plain" 'approvals\.jsonl|risk-policy|approve(-chat|-lib)?\.sh|(^|[^[:alnum:]_.-])tbv[[:space:]]+(approve|reject)([[:space:]]|$)|vault-guard[^[:space:]]*[[:space:]]+--|--human-snapshot|\.git/(tbv|skeletoncrew-vault-guard)' \
-   && ! read_only_shell "$plain" "add commit" && vault_project; then
+if protected_name "$plain" 'approvals\.jsonl|risk-policy|approve(-chat|-lib)?\.sh|(^|[^[:alnum:]_.-])tbv[[:space:]]+(approve|reject)([[:space:]]|$)|tbv-guard[^[:space:]]*[[:space:]]+--|--human-snapshot|\.git/(tbv|tbv-guard-state)' \
+   && ! read_only_shell "$plain" "add commit" && tbv_project; then
   block "$HUMAN_ONLY_MSG"
 fi
 
-if vault_project && ! read_only_shell "$plain" "add commit"; then
+if tbv_project && ! read_only_shell "$plain" "add commit"; then
   fakes_human "$plain" && block "$FAKE_HUMAN_MSG"
   touches_sensitive "$cmd" && block "$HUMAN_ONLY_MSG"
 fi

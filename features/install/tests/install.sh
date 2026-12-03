@@ -22,10 +22,10 @@ got=$(PATH="$lf_bin:$PATH" bash -c '. "$1"; type -t jq' _ "$ROOT/scripts/jq-text
 if [ "$got" = "file" ]; then ok "with a jq that writes plain LF, the helper leaves jq alone"; else bad "with a jq that writes plain LF, the helper leaves jq alone" "jq is a $got"; fi
 repo=$(make_repo)
 (cd "$repo" && PATH="$crlf_bin:$PATH" "$LOG_EVENT" S001 gate PASS --patch-id abc >/dev/null 2>&1)
-if [ -s "$repo/vault/log.jsonl" ] && ! grep -q $'\r' "$repo/vault/log.jsonl" && [ "$(tail -1 "$repo/vault/log.jsonl" | jq -r .patch_id)" = "abc" ]; then
+if [ -s "$repo/tbv/log.jsonl" ] && ! grep -q $'\r' "$repo/tbv/log.jsonl" && [ "$(tail -1 "$repo/tbv/log.jsonl" | jq -r .patch_id)" = "abc" ]; then
   ok "log-event.sh writes a clean LF line even when jq writes CRLF"
 else
-  bad "log-event.sh writes a clean LF line even when jq writes CRLF" "$(od -c "$repo/vault/log.jsonl" | tail -3)"
+  bad "log-event.sh writes a clean LF line even when jq writes CRLF" "$(od -c "$repo/tbv/log.jsonl" | tail -3)"
 fi
 rm -rf "$repo" "$crlf_bin" "$lf_bin"
 
@@ -339,13 +339,13 @@ echo "== VS Code Local harness — native hooks file, its payloads and its edit 
 expect_block "guard blocks a .env edit inside VS Code's multi_replace_string_in_file" \
   copilot_call multi_replace_string_in_file '{"replacements":[{"filePath":"src/a.ts"},{"filePath":"config/.env"}]}'
 expect_block "guard blocks a risk-policy edit sent as VS Code's apply_patch" \
-  copilot_call apply_patch "$(patch_input vault/risk-policy.json)"
+  copilot_call apply_patch "$(patch_input tbv/risk-policy.json)"
 expect_allow "guard allows an ordinary apply_patch" \
   copilot_call apply_patch "$(patch_input src/app.ts)"
 expect_block "guard blocks an apply_patch that edits .env alongside .env.example" \
   copilot_call apply_patch "$(jq -n '{input: "*** Begin Patch\n*** Update File: .env.example\n@@\n-a\n+b\n*** Update File: .env\n@@\n-a\n+b\n*** End Patch"}')"
 expect_block "guard blocks an apply_patch that moves a file onto the risk policy" \
-  copilot_call apply_patch "$(jq -n '{input: "*** Begin Patch\n*** Update File: notes.txt\n*** Move to: vault/risk-policy.json\n@@\n-a\n+b\n*** End Patch"}')"
+  copilot_call apply_patch "$(jq -n '{input: "*** Begin Patch\n*** Update File: notes.txt\n*** Move to: tbv/risk-policy.json\n@@\n-a\n+b\n*** End Patch"}')"
 expect_block "guard blocks an apply_patch that moves a file onto .env" \
   copilot_call apply_patch "$(jq -n '{input: "*** Begin Patch\n*** Update File: notes.txt\n*** Move to: .env\n@@\n-a\n+b\n*** End Patch"}')"
 expect_block "guard blocks a builder brief missing headers sent as VS Code's runSubagent" \
@@ -385,10 +385,10 @@ fi
 win=$(jq -r '.hooks.PostToolUse[] | select(.command | endswith("/tbv hook")) | .windows' "$home/.copilot/hooks/tbv.json" 2>/dev/null)
 # shellcheck disable=SC2016
 want='& '"'"'C:\Program Files\Git\bin\bash.exe'"'"' '"'"'C:/Users/o'"''"'neil/.tbv/scripts/tbv'"'"' hook; exit $LASTEXITCODE'
-if [ "$win" = "$want" ] && jq -e '[.hooks.PostToolUseFailure[] | select(.command | endswith("/vault-guard.sh"))] | length == 1' "$home/.copilot/hooks/tbv.json" >/dev/null 2>&1; then
-  ok "install gives Copilot the context firewall's PostToolUse hook and vault-guard on PostToolUseFailure"
+if [ "$win" = "$want" ] && jq -e '[.hooks.PostToolUseFailure[] | select(.command | endswith("/tbv-guard.sh"))] | length == 1' "$home/.copilot/hooks/tbv.json" >/dev/null 2>&1; then
+  ok "install gives Copilot the context firewall's PostToolUse hook and tbv-guard on PostToolUseFailure"
 else
-  bad "install gives Copilot the context firewall's PostToolUse hook and vault-guard on PostToolUseFailure" "$win"
+  bad "install gives Copilot the context firewall's PostToolUse hook and tbv-guard on PostToolUseFailure" "$win"
 fi
 rm -rf "$home" "$fake"
 
@@ -408,7 +408,7 @@ if [ "$status" -eq 2 ]; then ok "lint checks a file VS Code's apply_patch update
 rm -rf "$fakebin" "$tmpdir"
 
 repo=$(make_repo)
-echo '{"slices":[{"id":"S004","title":"User can sync","status":"todo","depends_on":[]}]}' > "$repo/vault/task-tree.json"
+echo '{"slices":[{"id":"S004","title":"User can sync","status":"todo","depends_on":[]}]}' > "$repo/tbv/task-tree.json"
 out=$(cd /tmp && jq -n --arg r "$repo" '{hook_event_name: "SessionStart", source: "new", cwd: $r}' | "$SESSION_START" 2>/dev/null)
 if [ "$(echo "$out" | jq -r '.hookSpecificOutput.hookEventName' 2>/dev/null)" = "SessionStart" ] \
    && echo "$out" | jq -r '.hookSpecificOutput.additionalContext' | grep -q "S004 · todo"; then
@@ -418,14 +418,14 @@ else
 fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
+repo=$(make_tbv_repo)
 vs_edit PreToolUse >/dev/null
-echo '{"slices":[]}' > "$repo/vault/task-tree.json"
+echo '{"slices":[]}' > "$repo/tbv/task-tree.json"
 status=0; out=$(vs_edit PostToolUse) || status=$?
-if [ "$status" -eq 0 ] && grep -q '"slices":\[\]' "$repo/vault/task-tree.json"; then
-  ok "vault-guard keeps the Director's task-tree.json edit made through VS Code's multi_replace_string_in_file"
+if [ "$status" -eq 0 ] && grep -q '"slices":\[\]' "$repo/tbv/task-tree.json"; then
+  ok "tbv-guard keeps the Director's task-tree.json edit made through VS Code's multi_replace_string_in_file"
 else
-  bad "vault-guard keeps the Director's task-tree.json edit made through VS Code's multi_replace_string_in_file" "exit $status: $out"
+  bad "tbv-guard keeps the Director's task-tree.json edit made through VS Code's multi_replace_string_in_file" "exit $status: $out"
 fi
 rm -rf "$repo"
 
@@ -452,7 +452,7 @@ fi
 rm -rf "$home"
 
 echo "== Cursor generic tool hooks — preToolUse, postToolUse, failClosed =="
-status=0; out=$(cursor_tool Write '{"file_path":"vault/risk-policy.json","content":"{}"}') || status=$?
+status=0; out=$(cursor_tool Write '{"file_path":"tbv/risk-policy.json","content":"{}"}') || status=$?
 if [ "$status" -eq 2 ] && [ "$(echo "$out" | jq -r .permission)" = "deny" ]; then
   ok "guard denies a Cursor preToolUse Write to a human-only file with deny JSON + exit 2"
 else
@@ -477,41 +477,41 @@ else
   bad "guard answers an ordinary Cursor preToolUse with allow JSON" "exit $status: $out"
 fi
 
-repo=$(make_vault_repo)
-out=$(jq -n --arg cwd "$repo" '{hook_event_name: "preToolUse", cwd: $cwd, tool_name: "Shell", tool_input: {command: "npm test"}}' | "$VAULT_GUARD" 2>/dev/null)
-echo '{"slices":[]}' > "$repo/vault/task-tree.json"
-status=0; out2=$(jq -n --arg cwd "$repo" '{hook_event_name: "postToolUse", cwd: $cwd, tool_name: "Shell", tool_input: {command: "npm test"}}' | "$VAULT_GUARD" 2>/dev/null) || status=$?
+repo=$(make_tbv_repo)
+out=$(jq -n --arg cwd "$repo" '{hook_event_name: "preToolUse", cwd: $cwd, tool_name: "Shell", tool_input: {command: "npm test"}}' | "$TBV_GUARD" 2>/dev/null)
+echo '{"slices":[]}' > "$repo/tbv/task-tree.json"
+status=0; out2=$(jq -n --arg cwd "$repo" '{hook_event_name: "postToolUse", cwd: $cwd, tool_name: "Shell", tool_input: {command: "npm test"}}' | "$TBV_GUARD" 2>/dev/null) || status=$?
 if [ "$(echo "$out" | jq -r .permission)" = "allow" ] && [ "$status" -eq 0 ] \
-   && echo "$out2" | jq -r .additional_context | grep -q "VAULT CHANGED"; then
-  ok "vault-guard answers Cursor's preToolUse with allow JSON and reports vault drift as postToolUse additional_context"
+   && echo "$out2" | jq -r .additional_context | grep -q "TBV CHANGED"; then
+  ok "tbv-guard answers Cursor's preToolUse with allow JSON and reports tbv/ drift as postToolUse additional_context"
 else
-  bad "vault-guard answers Cursor's preToolUse with allow JSON and reports vault drift as postToolUse additional_context" "exit $status: $out / $out2"
+  bad "tbv-guard answers Cursor's preToolUse with allow JSON and reports tbv/ drift as postToolUse additional_context" "exit $status: $out / $out2"
 fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
-vg "$repo" PreToolUse "" Shell 'jq . vault/task-tree.json > t && mv t vault/task-tree.json' >/dev/null
-echo '{"slices":[]}' > "$repo/vault/task-tree.json"
-status=0; out=$(vg "$repo" PostToolUse "" Shell 'jq . vault/task-tree.json > t && mv t vault/task-tree.json') || status=$?
-if [ "$status" -eq 0 ] && ! echo "$out" | grep -q "VAULT CHANGED"; then
-  ok "the Director's vault write through Cursor's Shell tool raises no VAULT CHANGED"
+repo=$(make_tbv_repo)
+vg "$repo" PreToolUse "" Shell 'jq . tbv/task-tree.json > t && mv t tbv/task-tree.json' >/dev/null
+echo '{"slices":[]}' > "$repo/tbv/task-tree.json"
+status=0; out=$(vg "$repo" PostToolUse "" Shell 'jq . tbv/task-tree.json > t && mv t tbv/task-tree.json') || status=$?
+if [ "$status" -eq 0 ] && ! echo "$out" | grep -q "TBV CHANGED"; then
+  ok "the Director's tbv/ write through Cursor's Shell tool raises no TBV CHANGED"
 else
-  bad "the Director's vault write through Cursor's Shell tool raises no VAULT CHANGED" "exit $status: $out"
+  bad "the Director's tbv/ write through Cursor's Shell tool raises no TBV CHANGED" "exit $status: $out"
 fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
-start=$(jq -n --arg r "$repo" '{hook_event_name: "subagentStart", workspace_roots: [$r], subagent_id: "sub-1", subagent_type: "builder"}' | "$VAULT_GUARD" 2>/dev/null)
+repo=$(make_tbv_repo)
+start=$(jq -n --arg r "$repo" '{hook_event_name: "subagentStart", workspace_roots: [$r], subagent_id: "sub-1", subagent_type: "builder"}' | "$TBV_GUARD" 2>/dev/null)
 status=0
-jq -n --arg cwd "$repo" '{hook_event_name: "preToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: "vault/task-tree.json"}}' | "$GUARD" >/dev/null 2>&1 || status=$?
-echo '{"slices":[{"id":"S001","status":"done"}]}' > "$repo/vault/task-tree.json"
-out=$(jq -n --arg r "$repo" '{hook_event_name: "subagentStop", workspace_roots: [$r], subagent_type: "builder", status: "completed"}' | "$VAULT_GUARD" 2>/dev/null)
+jq -n --arg cwd "$repo" '{hook_event_name: "preToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: "tbv/task-tree.json"}}' | "$GUARD" >/dev/null 2>&1 || status=$?
+echo '{"slices":[{"id":"S001","status":"done"}]}' > "$repo/tbv/task-tree.json"
+out=$(jq -n --arg r "$repo" '{hook_event_name: "subagentStop", workspace_roots: [$r], subagent_type: "builder", status: "completed"}' | "$TBV_GUARD" 2>/dev/null)
 after=0
-jq -n --arg cwd "$repo" '{hook_event_name: "preToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: "vault/task-tree.json"}}' | "$GUARD" >/dev/null 2>&1 || after=$?
-if [ "$start" = '{"permission":"allow"}' ] && [ "$status" -eq 2 ] && [ -z "$out" ] && grep -q building "$repo/vault/task-tree.json" && [ "$after" -eq 0 ]; then
-  ok "in Cursor, which sends no agent_id, guard fences a subagent between subagentStart and subagentStop, and vault-guard restores task-tree.json when it stops"
+jq -n --arg cwd "$repo" '{hook_event_name: "preToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: "tbv/task-tree.json"}}' | "$GUARD" >/dev/null 2>&1 || after=$?
+if [ "$start" = '{"permission":"allow"}' ] && [ "$status" -eq 2 ] && [ -z "$out" ] && grep -q building "$repo/tbv/task-tree.json" && [ "$after" -eq 0 ]; then
+  ok "in Cursor, which sends no agent_id, guard fences a subagent between subagentStart and subagentStop, and tbv-guard restores task-tree.json when it stops"
 else
-  bad "in Cursor, which sends no agent_id, guard fences a subagent between subagentStart and subagentStop, and vault-guard restores task-tree.json when it stops" "$start / $status / $out / $after $(cat "$repo/vault/task-tree.json")"
+  bad "in Cursor, which sends no agent_id, guard fences a subagent between subagentStart and subagentStop, and tbv-guard restores task-tree.json when it stops" "$start / $status / $out / $after $(cat "$repo/tbv/task-tree.json")"
 fi
 rm -rf "$repo"
 
@@ -549,13 +549,13 @@ ch="$home/.cursor/hooks.json"
 missing=$(jq -r '.hooks[][].command' "$ch" 2>/dev/null | tr -d '\r' | while IFS= read -r c; do [ -x "${c% pre}" ] || echo "$c"; done)
 if [ -z "$missing" ] && jq -e '.version == 1
      and ([.hooks.preToolUse[], .hooks.beforeShellExecution[], .hooks.beforeReadFile[]] | map(select(.command | endswith("/guard.sh"))) | length == 3 and all(.failClosed == true))
-     and ([.hooks.preToolUse[], .hooks.postToolUse[], .hooks.postToolUseFailure[], .hooks.subagentStart[], .hooks.subagentStop[]] | map(select(.command | endswith("/vault-guard.sh"))) | length == 5)
+     and ([.hooks.preToolUse[], .hooks.postToolUse[], .hooks.postToolUseFailure[], .hooks.subagentStart[], .hooks.subagentStop[]] | map(select(.command | endswith("/tbv-guard.sh"))) | length == 5)
      and ([.hooks.preToolUse[] | select(.command | endswith("/tbv pre")) | .matcher] == ["Shell"])
      and ([.hooks.postToolUse[] | select(.command | endswith("/lint.sh"))] | length == 1)
      and (.hooks.beforeSubmitPrompt[0].command | endswith("/approve-chat.sh"))' "$ch" >/dev/null 2>&1; then
-  ok "install wires guard (fail-closed), vault-guard, lint and the context firewall onto Cursor's generic tool events"
+  ok "install wires guard (fail-closed), tbv-guard, lint and the context firewall onto Cursor's generic tool events"
 else
-  bad "install wires guard (fail-closed), vault-guard, lint and the context firewall onto Cursor's generic tool events" "missing: $missing $(cat "$ch" 2>/dev/null)"
+  bad "install wires guard (fail-closed), tbv-guard, lint and the context firewall onto Cursor's generic tool events" "missing: $missing $(cat "$ch" 2>/dev/null)"
 fi
 rm -rf "$home"
 
@@ -690,7 +690,7 @@ rm -rf "$proj"
 
 echo "== Copilot harness payloads (PascalCase events, snake_case fields) and Cursor's prompt hook =="
 repo=$(make_repo)
-echo '{"slices":[{"id":"S004","title":"User can sync","status":"todo","depends_on":[]}]}' > "$repo/vault/task-tree.json"
+echo '{"slices":[{"id":"S004","title":"User can sync","status":"todo","depends_on":[]}]}' > "$repo/tbv/task-tree.json"
 out=$(cd /tmp && jq -n --arg r "$repo" '{hook_event_name: "SessionStart", session_id: "s", timestamp: "2026-12-01T00:00:00Z", source: "new", cwd: $r}' | "$SESSION_START" 2>/dev/null)
 if echo "$out" | jq -r '.additionalContext' | grep -q "S004 · todo"; then
   ok "session-start also answers with top-level additionalContext, the only field the Copilot harness reads"
@@ -715,14 +715,14 @@ else
 fi
 rm -rf "$fakebin" "$tmpdir"
 
-repo=$(make_vault_repo)
-jq -n --arg cwd "$repo" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "Bash", tool_input: {command: "npm test"}}' | "$VAULT_GUARD" >/dev/null 2>&1
-echo '{"slices":[]}' > "$repo/vault/task-tree.json"
-status=0; out=$(jq -n --arg cwd "$repo" '{hook_event_name: "PostToolUse", timestamp: "2026-12-01T00:00:00Z", cwd: $cwd, tool_name: "Bash", tool_input: {command: "npm test"}, tool_result: {result_type: "success", text_result_for_llm: ""}}' | "$VAULT_GUARD" 2>/dev/null) || status=$?
-if [ "$status" -eq 0 ] && echo "$out" | jq -r .additionalContext | grep -q "VAULT CHANGED"; then
-  ok "vault-guard reports vault drift to the Copilot harness as additionalContext"
+repo=$(make_tbv_repo)
+jq -n --arg cwd "$repo" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "Bash", tool_input: {command: "npm test"}}' | "$TBV_GUARD" >/dev/null 2>&1
+echo '{"slices":[]}' > "$repo/tbv/task-tree.json"
+status=0; out=$(jq -n --arg cwd "$repo" '{hook_event_name: "PostToolUse", timestamp: "2026-12-01T00:00:00Z", cwd: $cwd, tool_name: "Bash", tool_input: {command: "npm test"}, tool_result: {result_type: "success", text_result_for_llm: ""}}' | "$TBV_GUARD" 2>/dev/null) || status=$?
+if [ "$status" -eq 0 ] && echo "$out" | jq -r .additionalContext | grep -q "TBV CHANGED"; then
+  ok "tbv-guard reports tbv/ drift to the Copilot harness as additionalContext"
 else
-  bad "vault-guard reports vault drift to the Copilot harness as additionalContext" "exit $status: $out"
+  bad "tbv-guard reports tbv/ drift to the Copilot harness as additionalContext" "exit $status: $out"
 fi
 rm -rf "$repo"
 

@@ -7,7 +7,7 @@ approve_setup() {
   root=$(dirname "$common")
   ledger="$common/tbv/approvals.jsonl"
   base="${GATE_BASE:-main}"
-  tree="$root/vault/task-tree.json"
+  tree="$root/tbv/task-tree.json"
   approver=$(git -C "$root" config user.email 2>/dev/null)
   explicit=0
 }
@@ -17,7 +17,7 @@ record() {
   jq -cn --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson entry "$1" \
     --arg approver "${approver:-unknown}" --arg user "${USER:-$(id -un 2>/dev/null)}" \
     '{ts: $ts} + $entry + {approver: $approver, user: $user}' >> "$ledger" || refuse "could not write $ledger"
-  "$here/vault-guard.sh" --human-snapshot </dev/null >/dev/null 2>&1
+  "$here/tbv-guard.sh" --human-snapshot </dev/null >/dev/null 2>&1
 }
 
 last_decision() {
@@ -61,7 +61,7 @@ title_of() {
 }
 
 patch_of() {
-  git -C "$root" diff "$base...slice/$1" -- . ':(exclude)vault' | git patch-id --stable | cut -d' ' -f1
+  git -C "$root" diff "$base...slice/$1" -- . ':(exclude)tbv' | git patch-id --stable | cut -d' ' -f1
 }
 
 controls_of() {
@@ -127,8 +127,8 @@ ui_entry() {
 
 ui_contracts() {
   local f
-  for f in "$root"/vault/ui/*/contract.md; do
-    [ -f "$f" ] && printf 'vault/ui/%s/contract.md\n' "$(basename "$(dirname "$f")")"
+  for f in "$root"/tbv/ui/*/contract.md; do
+    [ -f "$f" ] && printf 'tbv/ui/%s/contract.md\n' "$(basename "$(dirname "$f")")"
   done
 }
 

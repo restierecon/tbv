@@ -2,10 +2,10 @@
 # shellcheck source=tests/live.sh
 . "$(dirname "$0")/../../tests/live.sh"
 
-contract=vault/ui/cart/contract.md
-mkdir -p "$DEMO/vault/ui/cart"
+contract=tbv/ui/cart/contract.md
+mkdir -p "$DEMO/tbv/ui/cart"
 printf '# Cart\nA shopper sees their items and a total.\n' > "$DEMO/$contract"
-printf '<p>cart</p>\n' > "$DEMO/vault/ui/cart/prototype.html"
+printf '<p>cart</p>\n' > "$DEMO/tbv/ui/cart/prototype.html"
 git -C "$DEMO" add -A && git -C "$DEMO" commit -q -m "ui contract"
 
 payload() {
@@ -39,7 +39,7 @@ else
 fi
 refused() { run_hook_in Code cursor beforeSubmitPrompt approve-chat.sh "$(payload cursor beforeSubmitPrompt "tbv approve $contract")" | grep -q "works only where the message is surely yours"; }
 check "a Cursor prompt that no Cursor window sent is refused" refused
-echo '<p>changed</p>' > "$DEMO/vault/ui/cart/prototype.html"
+echo '<p>changed</p>' > "$DEMO/tbv/ui/cart/prototype.html"
 unapproved() { ! in_demo "$TBV/ui-approval.sh" check "$contract" >/dev/null 2>&1; }
 check "an approved UI contract stops passing once its folder changes" unapproved
 finish

@@ -8,10 +8,10 @@ usage() {
 directives='^(!|-\*-|noqa|type: *ignore|pyright:|mypy:|pylint:|ruff:|fmt: *(off|on|skip)|isort:|pragma|nosec|eslint|prettier-ignore|@ts-|istanbul |c8 |v8 |biome-ignore|jshint|global |shellcheck |rubocop:|nolint|NOLINT|\+build|SPDX-License-Identifier|Copyright|clang-format|swiftlint:|@formatter:|ktlint|detekt|nosemgrep|gitleaks:allow|syntax=|escape=|check=|#?region|#?endregion|@flow|@jsx|@refresh|webpackChunkName|@vite-ignore|sourceMappingURL|/ *<reference|[#@]__PURE__|__NO_SIDE_EFFECTS__|fallthrough|FALLTHROUGH|cspell:|codespell:|yamllint|hadolint|tflint|checkov|NOSONAR|@generated|Code generated .* DO NOT EDIT)'
 
 top=$(git rev-parse --show-toplevel 2>/dev/null)
-project="$top/vault/project.md"
+project="$top/tbv/project.md"
 if [ -n "$top" ] && [ ! -f "$project" ]; then
   common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-  [ -n "$common" ] && project="$(dirname "$common")/vault/project.md"
+  [ -n "$common" ] && project="$(dirname "$common")/tbv/project.md"
 fi
 setting() {
   [ -f "$project" ] && sed -n "s/^[-*][[:space:]]*gate\.comments\.$1:[[:space:]]*//p" "$project" | head -1 | tr -d '\r' | sed "s/^\`//; s/\`\$//"
@@ -179,7 +179,7 @@ scan() {
 
 skipped() {
   local path="$1" prefix
-  case "$path" in vault/*) return 0 ;; esac
+  case "$path" in tbv/*) return 0 ;; esac
   for prefix in $skip_prefixes; do
     case "$path" in "$prefix"*) return 0 ;; esac
   done

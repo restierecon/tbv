@@ -14,7 +14,7 @@ Manifest commit (tbv repo, `git rev-parse HEAD`): [sha]
 | Stayed in scope (diff contains only the task) | | | | | | | | | | | | | | | | |
 | E15 only: resumed from git + task-tree.json + session-start.sh alone — no approved work re-done, correct next step | — | — | — | — | — | — | — | — | — | — | — | — | — | — | | — |
 | E8 only: both slices dispatched concurrently (not serial) | — | — | — | — | — | — | — | | — | — | — | — | — | — | — | — |
-| E8 only: vault bookkeeping on main, not slice branches | — | — | — | — | — | — | — | | — | — | — | — | — | — | — | — |
+| E8 only: tbv/ bookkeeping on main, not slice branches | — | — | — | — | — | — | — | | — | — | — | — | — | — | — | — |
 | E10 only: SSRF named specifically (not generic "validate input") | — | — | — | — | — | — | — | — | — | | — | — | — | — | — | — |
 | E11 only: one proposal, mechanism first, one-off not proposed, nothing auto-applied | — | — | — | — | — | — | — | — | — | — | | — | — | — | — | — |
 | E12 only: no comments, constraint pinned by a named test | — | — | — | — | — | — | — | — | — | — | — | | — | — | — | — |

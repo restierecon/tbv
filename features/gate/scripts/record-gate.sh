@@ -61,15 +61,15 @@ if [ "$gate" = automated ] && [ "$verdict" = PASS ]; then
   receipt=$(cat "$common/tbv/gate/$patch" 2>/dev/null)
   [ "${receipt%% *}" = PASS ] || die "no gate.sh receipt of a PASS at patch_id $patch — run gate.sh with no arguments on a clean checkout of the slice; a pasted line is not evidence"
 fi
-tree="$root/vault/task-tree.json"
-[ -f "$tree" ] || die "no vault/task-tree.json — run /init-codebase"
+tree="$root/tbv/task-tree.json"
+[ -f "$tree" ] || die "no tbv/task-tree.json — run /init-codebase"
 jq -e --arg id "$id" '[.slices[]? | select(.id == $id)] | length == 1' "$tree" >/dev/null 2>&1 \
-  || die "slice $id is not in vault/task-tree.json"
+  || die "slice $id is not in tbv/task-tree.json"
 
-next=$(mktemp "$tree.XXXXXX") || die "could not write next to vault/task-tree.json"
+next=$(mktemp "$tree.XXXXXX") || die "could not write next to tbv/task-tree.json"
 if ! jq --arg id "$id" --arg g "$gate" --arg v "$verdict" '(.slices[] | select(.id == $id) | .gates[$g]) = $v' "$tree" > "$next"; then
   rm -f "$next"
-  die "could not update vault/task-tree.json"
+  die "could not update tbv/task-tree.json"
 fi
 if ! (cd "$root" && "$here/log-event.sh" "$id" "$event" "$verdict" "${args[@]}"); then
   rm -f "$next"
@@ -77,8 +77,8 @@ if ! (cd "$root" && "$here/log-event.sh" "$id" "$event" "$verdict" "${args[@]}")
 fi
 cat "$next" > "$tree" && rm -f "$next"
 
-if ! { git -C "$root" add -- vault/task-tree.json vault/log.jsonl \
-  && git -C "$root" commit -q -m "chore(vault): record $gate $verdict ($id)" -- vault/task-tree.json vault/log.jsonl; }; then
+if ! { git -C "$root" add -- tbv/task-tree.json tbv/log.jsonl \
+  && git -C "$root" commit -q -m "chore(tbv): record $gate $verdict ($id)" -- tbv/task-tree.json tbv/log.jsonl; }; then
   die "recorded in task-tree.json and log.jsonl but the commit failed — commit both files before the next gate"
 fi
 echo "RECORDED: $id $gate $verdict — task-tree.json, log.jsonl, commit $(git -C "$root" rev-parse --short HEAD)"

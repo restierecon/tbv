@@ -21,8 +21,8 @@ stack_repo() {
   git -C "$d" init -q -b main
   git -C "$d" config user.email test@test
   git -C "$d" config user.name test
-  mkdir -p "$d/vault"
-  printf '# Project\n## Gate\n- gate.test: %s\n- gate.crap: %s\n' "$2" "$3" > "$d/vault/project.md"
+  mkdir -p "$d/tbv"
+  printf '# Project\n## Gate\n- gate.test: %s\n- gate.crap: %s\n' "$2" "$3" > "$d/tbv/project.md"
   git -C "$d" add -A
   git -C "$d" commit -q -m "sample project"
   echo "$d"
@@ -73,8 +73,8 @@ for variant in coverage pytest-cov; do
   repo=$(mktemp -d)
   (cd "$FIXTURES/python" && tar cf - .) | (cd "$repo" && tar xf -)
   printf '\n[project]\nname = "shop"\nversion = "0"\ndependencies = ["pytest", "%s"]\n' "$variant" >> "$repo/pyproject.toml"
-  mkdir -p "$repo/vault"
-  printf '# Shop\n## Gate\n' > "$repo/vault/project.md"
+  mkdir -p "$repo/tbv"
+  printf '# Shop\n## Gate\n' > "$repo/tbv/project.md"
   git -C "$repo" init -q -b main
   git -C "$repo" config user.email test@test
   git -C "$repo" config user.name test

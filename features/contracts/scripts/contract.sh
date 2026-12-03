@@ -33,8 +33,8 @@ def problems:
 root="" common="" tree="" project=""
 if common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
   root=$(dirname "$common")
-  tree="$root/vault/task-tree.json"
-  project="$root/vault/project.md"
+  tree="$root/tbv/task-tree.json"
+  project="$root/tbv/project.md"
 fi
 base="${GATE_BASE:-main}"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -73,9 +73,9 @@ cmd_lock() {
   local id="$1" revise="$2" slice found ref tests=() t literal=() exclude=() changed outside
   local locked revision=0 red status=0 hash sha next verdict=locked
   [ -n "$root" ] || die "not inside a git repo"
-  [ -f "$tree" ] || die "no vault/task-tree.json — run /init-codebase"
+  [ -f "$tree" ] || die "no tbv/task-tree.json — run /init-codebase"
   slice=$(slice_of "$id")
-  [ -n "$slice" ] || die "slice $id is not in vault/task-tree.json"
+  [ -n "$slice" ] || die "slice $id is not in tbv/task-tree.json"
   jq -e '.contract | type == "object"' <<<"$slice" >/dev/null \
     || die "slice $id has no contract to lock (contract is $(jq -c '.contract // "absent"' <<<"$slice"))"
   found=$(jq -r "$LIB"'shape' <<<"$slice")
@@ -105,7 +105,7 @@ cmd_lock() {
       echo "CONTRACT: LOCKED $id hash=$hash (already locked)"
       return 0
     fi
-    outside=$(git -C "$root" diff --name-only "$base...$ref" -- . ':(exclude)vault' "${exclude[@]}")
+    outside=$(git -C "$root" diff --name-only "$base...$ref" -- . ':(exclude)tbv' "${exclude[@]}")
     [ -z "$outside" ] || die "$ref already changes files outside the contract tests ($(echo "$outside" | head -3 | tr '\n' ' ')) — the contract locks before any build"
     red=$(red_check "$id" "${tests[@]}") || status=$?
     case "$status" in
@@ -120,11 +120,11 @@ cmd_lock() {
     verdict=revised
   fi
 
-  next=$(mktemp "$tree.XXXXXX") || die "could not write next to vault/task-tree.json"
+  next=$(mktemp "$tree.XXXXXX") || die "could not write next to tbv/task-tree.json"
   if ! jq --arg id "$id" --arg hash "$hash" --arg sha "$sha" --arg red "$red" --argjson revision "$revision" \
       '(.slices[] | select(.id == $id) | .contract.locked) = {hash: $hash, sha: $sha, red: $red, revision: $revision}' "$tree" > "$next"; then
     rm -f "$next"
-    die "could not update vault/task-tree.json"
+    die "could not update tbv/task-tree.json"
   fi
   if ! (cd "$root" && "$here/log-event.sh" "$id" contract "$verdict" --sha "$sha" --hash "$hash" \
         --signal "tests: ${tests[*]}" --signal "red: $red"); then
@@ -132,8 +132,8 @@ cmd_lock() {
     die "log-event.sh refused the entry; nothing was locked"
   fi
   cat "$next" > "$tree" && rm -f "$next"
-  if ! { git -C "$root" add -- vault/task-tree.json vault/log.jsonl \
-    && git -C "$root" commit -q -m "chore(vault): contract $verdict ($id)" -- vault/task-tree.json vault/log.jsonl; }; then
+  if ! { git -C "$root" add -- tbv/task-tree.json tbv/log.jsonl \
+    && git -C "$root" commit -q -m "chore(tbv): contract $verdict ($id)" -- tbv/task-tree.json tbv/log.jsonl; }; then
     die "locked in task-tree.json and log.jsonl but the commit failed — commit both files before the builder starts"
   fi
   echo "CONTRACT: LOCKED $id hash=$hash sha=$sha tests=${#tests[@]} budget=$(jq -r '.contract.budget' <<<"$slice") red=$red revision=$revision"
@@ -149,10 +149,10 @@ cmd_check() {
       *) echo "not on a slice/<ID> branch"; exit 3 ;;
     esac
   fi
-  [ -f "$tree" ] || { echo "no vault/task-tree.json"; exit 3; }
-  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || { echo "vault/task-tree.json is not valid JSON"; exit 1; }
+  [ -f "$tree" ] || { echo "no tbv/task-tree.json"; exit 3; }
+  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || { echo "tbv/task-tree.json is not valid JSON"; exit 1; }
   slice=$(slice_of "$id")
-  [ -n "$slice" ] || { echo "slice $id is not in vault/task-tree.json"; exit 1; }
+  [ -n "$slice" ] || { echo "slice $id is not in tbv/task-tree.json"; exit 1; }
   kind=$(jq -r 'if has("contract") | not then "absent" else .contract | type end' <<<"$slice")
   case "$kind" in
     absent) echo "slice $id has no contract field"; exit 3 ;;
@@ -163,7 +163,7 @@ cmd_check() {
   found=$(jq -r "$LIB"'shape' <<<"$slice")
   [ -z "$found" ] || { echo "slice $id: $(echo "$found" | head -1)"; exit 1; }
   if ! jq -e '.contract.locked.hash | strings' <<<"$slice" >/dev/null; then
-    lock=$(git -C "$top" show "$ref:vault/task-tree.json" 2>/dev/null \
+    lock=$(git -C "$top" show "$ref:tbv/task-tree.json" 2>/dev/null \
       | jq -c --arg id "$id" '[.slices[]? | select(.id == $id)][0].contract.locked // empty' 2>/dev/null)
     [ -z "$lock" ] || slice=$(jq -c --argjson l "$lock" '.contract.locked = $l' <<<"$slice")
   fi
@@ -184,7 +184,7 @@ cmd_check() {
     exit 1
   fi
   budget=$(jq -r '.contract.budget' <<<"$slice")
-  used=$(git -C "$top" diff --numstat "$base...$ref" -- . ':(exclude)vault' "${exclude[@]}" \
+  used=$(git -C "$top" diff --numstat "$base...$ref" -- . ':(exclude)tbv' "${exclude[@]}" \
     | awk '$1 != "-" { n += $1 + $2 } END { print n + 0 }')
   if [ "$used" -gt "$budget" ]; then
     echo "the diff changes $used lines outside the contract tests, over the contract budget of $budget — stop and report SCOPE-EXPANSION; the Director re-plans or raises the budget"

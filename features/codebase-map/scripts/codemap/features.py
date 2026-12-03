@@ -58,7 +58,7 @@ def coverage(features, files):
 
 
 def mapped(path):
-    return path != MAP and not path.startswith("vault/")
+    return path != MAP and not path.startswith("tbv/")
 
 
 def added_since(base, rev):

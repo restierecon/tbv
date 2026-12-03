@@ -17,7 +17,7 @@ For every field the change stores, reads, exports or deletes, write one line:
 - not personal: everything else
 
 A field with no reason is not stored. A "kept for" nobody decided is a product and
-legal decision, not yours: in a vault project it goes back to /grill.
+legal decision, not yours: in a TBV project it goes back to /grill.
 
 ## 2. Use what the project already has
 Search for an existing audit table or log, soft-delete column, erase or anonymize
@@ -124,7 +124,7 @@ Write the audit insert next to the change it records, in plain SQL or the projec
 ORM. No comments: the `action` name says what happened. No audit decorators, event
 buses or base classes of your own unless the project already uses them.
 
-## In a vault project
+## In a TBV project
 Personal data the grill settled (what is stored, why, for how long, which actions are
 audited) becomes criteria like "changing a user's role writes one `user_role_changed`
 event with the actor and target" or "erasing an account removes the email from users

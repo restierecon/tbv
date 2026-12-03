@@ -89,7 +89,7 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
       unless a test named for why shows it is equivalent; other survivors are NITs
       naming the assertion that would kill them
 - [ ] No new dependency cycle or rule break: the gate's `arch` step owns the CRITICAL
-      when vault/architecture.json exists; without it, a new import cycle the impact
+      when tbv/architecture.json exists; without it, a new import cycle the impact
       block shows is a NIT naming the import to invert
 - [ ] FEATURES.md still tells the truth: the slice's feature entry names the files it
       added and its one-line behavior matches what shipped (gate's `features` step owns
@@ -125,7 +125,7 @@ with reason "slice too large — split it" rather than skimming.
 Label every SLOP and CRITIQUE line so the builder knows what's blocking:
 - CRITICAL — blocks APPROVED on its own (forbidden-list violation, unmet criterion)
 - NIT — style/naming preference; never blocks alone
-- OPTIONAL — a real improvement outside this slice's scope; goes to vault/flags/, not the critique
+- OPTIONAL — a real improvement outside this slice's scope; goes to tbv/flags/, not the critique
 - FYI — observation with no required action
 Every CRITICAL and NIT names the specific remedy ("collapse into the existing
 validator in x.py" / "inline this wrapper — it forwards with no added behavior"),

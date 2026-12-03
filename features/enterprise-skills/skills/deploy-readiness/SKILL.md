@@ -142,7 +142,7 @@ Config in one function or module, read top to bottom. No comments: variable name
 what they hold. No config classes, loaders or schema libraries of your own unless the
 project already uses them.
 
-## In a vault project
+## In a TBV project
 A slice that adds a config value carries a criterion like "startup fails with an error
 naming `PAYMENTS_KEY` when it is unset" (slice-planning skill). Build exactly that.
 Deploy gaps you notice elsewhere (no probes, shell-form `CMD`, root user) go under

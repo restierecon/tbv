@@ -67,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.tbv/scripts/vault-guard.sh"
+            "command": "~/.tbv/scripts/tbv-guard.sh"
           }
         ]
       },
@@ -96,7 +96,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.tbv/scripts/vault-guard.sh"
+            "command": "~/.tbv/scripts/tbv-guard.sh"
           }
         ]
       },
@@ -126,7 +126,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.tbv/scripts/vault-guard.sh"
+            "command": "~/.tbv/scripts/tbv-guard.sh"
           }
         ]
       }
@@ -136,7 +136,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "~/.tbv/scripts/vault-guard.sh"
+            "command": "~/.tbv/scripts/tbv-guard.sh"
           }
         ]
       }

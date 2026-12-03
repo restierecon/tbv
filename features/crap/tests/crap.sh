@@ -56,18 +56,18 @@ if [ "$status" -eq 1 ] && echo "$out" | grep -q "^crap FAIL.*printed no"; then
 else
   bad "crap fails output it can't parse instead of passing on nothing" "exit $status: $out"
 fi
-printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.crap: exit 3\n' > "$repo/vault/project.md"
+printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.crap: exit 3\n' > "$repo/tbv/project.md"
 status=0; out=$(cd "$repo" && "$GATE" crap 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "^crap FAIL (exit 3"; then ok "crap fails when its command fails"; else bad "crap fails when its command fails" "exit $status: $out"; fi
-printf '# Project\n## Gate\n- gate.test: false\n- gate.crap: cat vault/crap.txt\n' > "$repo/vault/project.md"
-printf 'app.py:1-2 99 a\n' > "$repo/vault/crap.txt"
+printf '# Project\n## Gate\n- gate.test: false\n- gate.crap: cat tbv/crap.txt\n' > "$repo/tbv/project.md"
+printf 'app.py:1-2 99 a\n' > "$repo/tbv/crap.txt"
 status=0; out=$(cd "$repo" && "$GATE" test crap 2>&1) || status=$?
 if echo "$out" | grep -q "^crap SKIP (test failed" && echo "$out" | grep -q "^STEPS: FAIL (test) — only test crap, not a gate verdict"; then
   ok "crap skips after a failed test step, whose coverage is stale"
 else
   bad "crap skips after a failed test step, whose coverage is stale" "exit $status: $out"
 fi
-printf '# Project\n## Gate\n- gate.test: echo ok\n' > "$repo/vault/project.md"
+printf '# Project\n## Gate\n- gate.test: echo ok\n' > "$repo/tbv/project.md"
 out=$(cd "$repo" && "$GATE" crap 2>&1)
 if echo "$out" | grep -q "^crap SKIP (no gate.crap"; then ok "crap skips without a gate.crap line"; else bad "crap skips without a gate.crap line" "$out"; fi
 crap_gate 'app.py:1-2 99 a\n'

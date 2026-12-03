@@ -22,7 +22,7 @@ Ask once, record the answer in the grilled spec as `UI: none | minor | major`:
 Unsure between two classes → take the higher one.
 
 ## 2. Write the contract
-`vault/ui/<feature-slug>/contract.md`, ≤ 60 lines:
+`tbv/ui/<feature-slug>/contract.md`, ≤ 60 lines:
 
 ```markdown
 # <Screen name>
@@ -58,7 +58,7 @@ Every "or" in a contract is an open decision. Settle it with the human before re
 "modal or banner" is exactly the call a builder must not make.
 
 ## 3. Build the prototype (major; minor when asked)
-`vault/ui/<feature-slug>/prototype.html` — one self-contained file, no build step:
+`tbv/ui/<feature-slug>/prototype.html` — one self-contained file, no build step:
 - Every state in the contract reachable from a visible state switcher, so the reviewer
   clicks through them instead of imagining them.
 - Real copy and realistic data at realistic lengths: the long name, the 0-item list,
@@ -69,16 +69,16 @@ Every "or" in a contract is an open decision. Settle it with the human before re
 - Throwaway code: optimize for speed of change, never for reuse. Builders read it as a
   reference; they never copy it into the app.
 Before showing it, check it against the frontend-ui-engineering skill's AI-default
-table and screenshot it at 375, 768 and 1280px (`vault/ui/<feature-slug>/<state>-<width>.png`
+table and screenshot it at 375, 768 and 1280px (`tbv/ui/<feature-slug>/<state>-<width>.png`
 — the reviewer compares against these later). Fix any AI default you find first.
 
 ## 4. Get the human's approval
 Approval is human-only, exactly like a risk approval: you can't give it, and nothing
 you write counts as it. The human runs, in their own terminal:
 
-    ~/.tbv/scripts/tbv approve vault/ui/<feature-slug>/contract.md
+    ~/.tbv/scripts/tbv approve tbv/ui/<feature-slug>/contract.md
 
-or sends `tbv approve vault/ui/<feature-slug>/contract.md` as a chat message in Claude
+or sends `tbv approve tbv/ui/<feature-slug>/contract.md` as a chat message in Claude
 Code, Cursor or VS Code, then `tbv approve|reject <contract path> <code>` with the code
 it shows. A prompt hook handles those messages before you see them: don't type them,
 run approve-chat.sh, or echo a code back. The terminal command refuses inside an
@@ -91,14 +91,14 @@ any agent from running it or writing that ledger.
 - Ask with the prototype path (and a hosted link when the host can publish a private
   page), the screenshots, a review list — hierarchy (is the primary action obvious?),
   every state, copy, responsive behavior, what's deliberately left out — and the exact
-  command. Put the same in vault/flags/pending-review.md.
+  command. Put the same in tbv/flags/pending-review.md.
 - Changes requested (in chat, or a denial recorded) → revise, re-screenshot, ask again.
 - Confirm with `~/.tbv/scripts/ui-approval.sh check <contract path>`: it prints
   `UI: APPROVED … by <email>` or why not. Only then is the grill done.
 - Commit the folder: `docs(ui): add <feature-slug> contract`.
 
 ## 5. Hand off to planning
-The grilled spec carries `UI: <class> — vault/ui/<feature-slug>/contract.md
+The grilled spec carries `UI: <class> — tbv/ui/<feature-slug>/contract.md
 (approved)`. Every slice that renders part of it gets `"ui_contract"` set to that
 path, and acceptance criteria that name the contract states the slice delivers
 ("empty state shows the contract's empty copy and its primary action"). check-plan.sh

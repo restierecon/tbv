@@ -508,16 +508,16 @@ def main():
         except (OSError, subprocess.CalledProcessError):
             root = os.getcwd()
     repo = Repo(root)
-    project_path = repo.path("vault", "project.md")
-    project_text = repo.read("vault", "project.md")
+    project_path = repo.path("tbv", "project.md")
+    project_text = repo.read("tbv", "project.md")
     if write and not os.path.exists(project_path):
-        sys.exit("detect-gates.py: no vault/project.md — run /init-codebase first")
+        sys.exit("detect-gates.py: no tbv/project.md — run /init-codebase first")
     plans, steps = propose(repo, project_text)
     for line in report(plans, steps):
         print(line)
     if write:
         new, added = apply(repo, project_path, project_text, steps)
-        print("WROTE vault/project.md: " + (", ".join(n.split(":")[0][2:] for n in new) if new else "nothing new"))
+        print("WROTE tbv/project.md: " + (", ".join(n.split(":")[0][2:] for n in new) if new else "nothing new"))
         print("WROTE .gitignore: " + (" ".join(added) if added else "nothing new"))
 
 

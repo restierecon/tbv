@@ -74,7 +74,7 @@ rm -rf "$repo"
 repo=$(make_repo)
 status=0
 (cd "$repo" && "$GATE" >/dev/null 2>&1) || status=$?
-if [ "$status" -eq 1 ]; then ok "fails without vault/project.md"; else bad "fails without vault/project.md" "exit $status"; fi
+if [ "$status" -eq 1 ]; then ok "fails without tbv/project.md"; else bad "fails without tbv/project.md" "exit $status"; fi
 rm -rf "$repo"
 
 repo=$(make_gate_repo '- gate.lint: true')
@@ -255,7 +255,7 @@ fi
 rm -rf "$repo" "$clock"
 
 repo=$(make_gate_repo '')
-printf '# Project\r\n## Gate\r\n- gate.test: echo ok\r\n- gate.test.focus: printf "<%%s>" {}\r\n- gate.test.budget: 300\r\n' > "$repo/vault/project.md"
+printf '# Project\r\n## Gate\r\n- gate.test: echo ok\r\n- gate.test.focus: printf "<%%s>" {}\r\n- gate.test.budget: 300\r\n' > "$repo/tbv/project.md"
 status=0; out=$(cd "$repo" && "$GATE" test 2>&1) || status=$?
 (cd "$repo" && "$GATE" test -- one >/dev/null 2>&1)
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "^STEPS: PASS" && [ "$(cat "$repo/.gate/test.log")" = "<one>" ]; then
@@ -476,13 +476,13 @@ echo "== gate.sh — built-in markers step =="
 repo=$(make_gate_repo '')
 git -C "$repo" checkout -q -b slice/S001
 printf 'ok = 1\ncard = "XXXX-1234"\n' > "$repo/app.py"
-mkdir -p "$repo/vault/flags" && echo "TODO: next slice" > "$repo/vault/flags/pending-review.md"
+mkdir -p "$repo/tbv/flags" && echo "TODO: next slice" > "$repo/tbv/flags/pending-review.md"
 git -C "$repo" add -A && git -C "$repo" commit -q -m "feat: clean slice"
 status=0; out=$(cd "$repo" && "$GATE" markers 2>&1) || status=$?
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "^markers PASS"; then
-  ok "markers passes a clean diff (vault/ exempt, XXXX is not a marker)"
+  ok "markers passes a clean diff (tbv/ exempt, XXXX is not a marker)"
 else
-  bad "markers passes a clean diff (vault/ exempt, XXXX is not a marker)" "exit $status: $out"
+  bad "markers passes a clean diff (tbv/ exempt, XXXX is not a marker)" "exit $status: $out"
 fi
 printf 'ok = 1\ncard = "XXXX-1234"\nx = 2  # TODO: handle None\n' > "$repo/app.py"
 git -C "$repo" commit -q -am "feat: leave a marker"
@@ -516,12 +516,12 @@ git -C "$repo" rebase -q main
 out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
 newsha=$(git -C "$repo" rev-parse --short HEAD)
 if [ "$newsha" != "$sha" ] && [ "$out" = "GATE: PASS @ sha=$newsha patch_id=$pid" ]; then ok "a clean rebase changes sha, keeps patch_id"; else bad "a clean rebase changes sha, keeps patch_id" "$out"; fi
-echo "- S001 shipped" > "$repo/vault/stories.md"
-git -C "$repo" add vault/stories.md && git -C "$repo" commit -q -m "harvest a story"
+echo "- S001 shipped" > "$repo/tbv/stories.md"
+git -C "$repo" add tbv/stories.md && git -C "$repo" commit -q -m "harvest a story"
 out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
 case "$out" in
-  *"patch_id=$pid") ok "a vault bookkeeping commit on the slice branch keeps patch_id" ;;
-  *) bad "a vault bookkeeping commit on the slice branch keeps patch_id" "$out" ;;
+  *"patch_id=$pid") ok "a tbv/ bookkeeping commit on the slice branch keeps patch_id" ;;
+  *) bad "a tbv/ bookkeeping commit on the slice branch keeps patch_id" "$out" ;;
 esac
 echo amended > "$repo/file.txt"
 git -C "$repo" commit -q -am "amend slice"
@@ -530,14 +530,14 @@ case "$out" in
   *"patch_id=$pid"|*"patch_id=none") bad "a content change changes patch_id" "$out" ;;
   *) ok "a content change changes patch_id" ;;
 esac
-printf '# Project\n## Gate\n- gate.test: false\n' > "$repo/vault/project.md"
+printf '# Project\n## Gate\n- gate.test: false\n' > "$repo/tbv/project.md"
 out=$(cd "$repo" && "$GATE" 2>&1 | tail -1 | sed "s/ skipped=.*//")
-if [ "$out" = "GATE: FAIL (test) @ sha=$(git -C "$repo" rev-parse --short HEAD) patch_id=$(git -C "$repo" diff main...HEAD -- . ':(exclude)vault' | git patch-id --stable | cut -d' ' -f1)" ]; then
+if [ "$out" = "GATE: FAIL (test) @ sha=$(git -C "$repo" rev-parse --short HEAD) patch_id=$(git -C "$repo" diff main...HEAD -- . ':(exclude)tbv' | git patch-id --stable | cut -d' ' -f1)" ]; then
   ok "FAIL line carries sha and patch_id"
 else
   bad "FAIL line carries sha and patch_id" "$out"
 fi
-printf '# Project\n## Gate\n- gate.test: true\n' > "$repo/vault/project.md"
+printf '# Project\n## Gate\n- gate.test: true\n' > "$repo/tbv/project.md"
 status=0; out=$(cd "$repo" && GATE_BASE=no-such-branch "$GATE" 2>&1) || status=$?
 if [ "$status" -eq 0 ] && echo "$out" | tail -1 | grep -qx "GATE: PASS @ sha=[0-9a-f]* patch_id=none skipped=.*"; then
   ok "a missing base reports patch_id=none without failing the gate"
@@ -576,7 +576,7 @@ if [ "$status" -eq 0 ] && echo "$out" | tail -1 | grep -q "^GATE: PASS @ sha=[0-
 else
   bad "a full gate names every skipped step on its line and writes a PASS receipt for the patch_id" "exit $status: $out / $(cat "$receipt" 2>&1)"
 fi
-printf '# Project\n## Gate\n- gate.test: false\n' > "$repo/vault/project.md"
+printf '# Project\n## Gate\n- gate.test: false\n' > "$repo/tbv/project.md"
 (cd "$repo" && "$GATE" >/dev/null 2>&1)
 if [ "$(cut -d' ' -f1 "$receipt")" = "FAIL" ]; then ok "a later full FAIL at the same patch_id replaces the PASS receipt"; else bad "a later full FAIL at the same patch_id replaces the PASS receipt" "$(cat "$receipt")"; fi
 rm -rf "$repo"
@@ -611,7 +611,7 @@ rm -rf "$repo"
 echo "== gate.sh — worktrees =="
 repo=$(make_gate_repo '- gate.test: echo ok')
 git -C "$repo" worktree add -q "$repo/.worktrees/S010" -b slice/S010
-rm -f "$repo/.worktrees/S010/vault/project.md"
+rm -f "$repo/.worktrees/S010/tbv/project.md"
 out=$(cd "$repo/.worktrees/S010" && "$GATE" test 2>&1)
 if echo "$out" | grep -q "^test PASS"; then
   ok "gate reads the main checkout's project.md from a worktree that predates it"
@@ -679,7 +679,7 @@ if echo "$out" | grep -q "^comments SKIP"; then ok "comments gate skips when the
 rm -rf "$repo"
 
 repo=$(make_gate_repo '')
-printf '# Project\r\n## Gate\r\n- gate.comments.skip: migrations/\r\n- gate.comments.directives: ^keep-me\r\n' > "$repo/vault/project.md"
+printf '# Project\r\n## Gate\r\n- gate.comments.skip: migrations/\r\n- gate.comments.directives: ^keep-me\r\n' > "$repo/tbv/project.md"
 git -C "$repo" checkout -q -b slice/S021
 mkdir -p "$repo/migrations" && printf '# Generated by the framework\n' > "$repo/migrations/0001.py"
 printf 'z = 3  # keep-me: project directive\n' > "$repo/tool.py"

@@ -1,6 +1,6 @@
 ---
 name: slice-planning
-description: Use when decomposing a feature, PRD, or grilled spec into tasks. Produces vertical slices (end-to-end behavior, never layers), every one buildable without a human decision, written as a draft plan for vault/task-tree.json.
+description: Use when decomposing a feature, PRD, or grilled spec into tasks. Produces vertical slices (end-to-end behavior, never layers), every one buildable without a human decision, written as a draft plan for tbv/task-tree.json.
 ---
 
 # Slice Planning
@@ -56,7 +56,7 @@ event, and what erasure and retention remove (audit-and-privacy skill).
 
 ## UI slices
 A slice that renders any part of an approved UI contract (ui-prototype skill) sets
-`"ui_contract": "vault/ui/<feature-slug>/contract.md"`; every other slice sets
+`"ui_contract": "tbv/ui/<feature-slug>/contract.md"`; every other slice sets
 `"ui_contract": null`. Its acceptance criteria name the contract states it delivers
 (loading, empty, error, ...) — a state no slice claims is a gap in the plan. A UI
 slice whose contract a human hasn't approved (`ui-approval.sh check`) can't be drafted: return it
@@ -92,8 +92,8 @@ two slices race on files neither one's `depends_on` protected.
 
 ## Output
 Normally run by the `planner` agent, which writes the slices as a JSON array to
-vault/plan-draft.json; the Director copies approved slices into
-vault/task-tree.json. Slice shape:
+tbv/plan-draft.json; the Director copies approved slices into
+tbv/task-tree.json. Slice shape:
 { "id": "S00n", "title": "Actor can ...", "so_that": "...", "feature": "cart",
   "status": "todo", "depends_on": [], "auditor_triggers": [], "ui_contract": null, "acceptance_criteria": ["..."],
   "contract": {"tests": ["tests/x"], "budget": 300},
@@ -131,7 +131,7 @@ valid `risk` with every hazard its wording suggests declared or ruled out) and p
 each slice's risk class and controls;
 the Director runs it before copying a draft.
 A `depends_on` ID that names a slice absent from task-tree.json is satisfied — merged
-slices are harvested into vault/stories.md and pruned. Check stories.md before assuming
+slices are harvested into tbv/stories.md and pruned. Check stories.md before assuming
 a missing ID is a typo.
 Then present the plan as a table (id · title · depends on) for confirmation
 before any building starts.

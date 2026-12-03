@@ -18,7 +18,7 @@ Build in thin vertical slices — implement one piece, test it, verify it, then 
 
 **When NOT to use:** Single-file, single-function changes where the scope is already minimal.
 
-**In a vault-tracked project running the Autonomous Engineering Protocol**, the slice
+**In a tbv-tracked project running the Autonomous Engineering Protocol**, the slice
 is already planned (slice-planning skill) and ships complete, user-visible behavior.
 The increments here are steps inside one slice's branch, not separate merges to main.
 Skip Rule 3: a flag that hides unfinished work is an unfinished slice, so split the
@@ -43,7 +43,7 @@ fails comments in a slice's diff, so don't copy them.
 For each slice:
 
 1. **Implement** the smallest complete piece of functionality
-2. **Test** — run the tests this increment touches, not the whole suite (or write a test if none exists). In a vault/ project: `gate.sh test -- <test files>`; the full suite runs once, in the full gate, before the work is reported
+2. **Test** — run the tests this increment touches, not the whole suite (or write a test if none exists). In a tbv/ project: `gate.sh test -- <test files>`; the full suite runs once, in the full gate, before the work is reported
 3. **Verify** — confirm the slice works as expected (tests pass, build succeeds, manual check)
 4. **Commit** -- save your progress with a descriptive message (see `git-workflow-and-versioning` for atomic commit guidance)
 5. **Move to the next slice** — carry forward, don't restart

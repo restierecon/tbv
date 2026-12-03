@@ -11,8 +11,8 @@ command -v jq >/dev/null 2>&1 || die "jq is required (brew install jq · winget 
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "not inside a git repo"
 root=$(dirname "$common")
 cd "$root" || die "can't enter $root"
-draft=vault/plan-draft.json
-tree=vault/task-tree.json
+draft=tbv/plan-draft.json
+tree=tbv/task-tree.json
 
 drop_draft() {
   if git ls-files --error-unmatch "$draft" >/dev/null 2>&1; then
@@ -26,7 +26,7 @@ if [ "${1:-}" = "--discard" ]; then
   [ $# -eq 1 ] || usage
   [ -f "$draft" ] || die "no $draft to discard"
   drop_draft
-  git diff --cached --quiet -- "$draft" 2>/dev/null || git commit -q -m "chore(vault): discard plan draft" -- "$draft"
+  git diff --cached --quiet -- "$draft" 2>/dev/null || git commit -q -m "chore(tbv): discard plan draft" -- "$draft"
   echo "DISCARDED: $draft"
   exit 0
 fi
@@ -47,7 +47,7 @@ missing=$(jq -r --argjson ids "$ids" --argjson picked "$picked" '$ids - ($picked
 [ -z "$missing" ] || die "not in the draft: $missing"
 taken=$(jq -r --argjson picked "$picked" '[.slices[]?.id] as $have | $picked | map(.id | select(IN($have[]))) | join(" ")' "$tree")
 [ -z "$taken" ] || die "already in $tree: $taken"
-shipped=$(sed -n 's/^## \([^ ]*\) .*/\1/p' vault/stories.md 2>/dev/null | jq -R . | jq -sc .)
+shipped=$(sed -n 's/^## \([^ ]*\) .*/\1/p' tbv/stories.md 2>/dev/null | jq -R . | jq -sc .)
 orphans=$(jq -r --argjson picked "$picked" --argjson shipped "${shipped:-[]}" '
   ([.slices[]?.id] + ($picked | map(.id)) + $shipped) as $known
   | $picked[] | .id as $s | .depends_on[]? | select(IN($known[]) | not) | "\($s) needs \(.)"' "$tree")
@@ -68,12 +68,12 @@ fi
 
 all=$(jq 'length' "$draft")
 kept=$(jq 'length' <<<"$picked")
-paths=("$tree" vault/log.jsonl)
+paths=("$tree" tbv/log.jsonl)
 git ls-files --error-unmatch "$draft" >/dev/null 2>&1 && [ "$kept" -eq "$all" ] && paths+=("$draft")
 [ "$kept" -eq "$all" ] && drop_draft
-if ! { git add -- "$tree" vault/log.jsonl \
-  && git commit -q -m "chore(vault): adopt plan $(jq -r 'map(.id) | join(" ")' <<<"$picked")" -- "${paths[@]}"; }; then
-  die "adopted, but the commit failed — commit $tree and vault/log.jsonl"
+if ! { git add -- "$tree" tbv/log.jsonl \
+  && git commit -q -m "chore(tbv): adopt plan $(jq -r 'map(.id) | join(" ")' <<<"$picked")" -- "${paths[@]}"; }; then
+  die "adopted, but the commit failed — commit $tree and tbv/log.jsonl"
 fi
 echo "ADOPTED: $kept of $all slices$([ "$kept" -eq "$all" ] && echo ", draft deleted" || echo ", draft kept for the rest")"
 pending=$("$here/risk-gate.sh" pending 2>/dev/null)

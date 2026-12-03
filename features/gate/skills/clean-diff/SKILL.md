@@ -14,7 +14,7 @@ Run it once per slice: after the tests are green and refactored, before the fina
 file from `~/.tbv/skills/clean-diff/SKILL.md`.
 
 ## 1. List what the diff adds
-`git diff main...HEAD --stat -- . ':(exclude)vault'`, then
+`git diff main...HEAD --stat -- . ':(exclude)tbv'`, then
 `git diff main...HEAD -- <file>` per file. Note every new function, class, module,
 parameter, import and dependency. Work from the diff, not from memory of what you wrote.
 
@@ -38,6 +38,6 @@ cleanup: undo it and leave the code as it was. Add one line to your report:
 
 ## Never
 - Touch a line the slice didn't add or change. An improvement you spot outside the diff
-  goes under FLAG CANDIDATES for vault/flags/, never into the diff.
+  goes under FLAG CANDIDATES for tbv/flags/, never into the diff.
 - Rename, reformat or restructure for taste. This pass removes, it doesn't redesign.
 - Delete a test to make a cleanup pass.

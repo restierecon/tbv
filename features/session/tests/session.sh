@@ -10,10 +10,10 @@ echo "== session-start.sh — resume context in one injection =="
 nv=$(mktemp -d)
 out=$(cd "$nv" && "$SESSION_START" </dev/null 2>&1)
 rm -rf "$nv"
-if [ -z "$out" ]; then ok "silent without a vault"; else bad "silent without a vault" "$out"; fi
+if [ -z "$out" ]; then ok "silent without tbv/"; else bad "silent without tbv/" "$out"; fi
 repo=$(make_repo)
 echo '{"slices":[{"id":"S003","title":"User can export notes","status":"todo","depends_on":["S001"]}]}' \
-  > "$repo/vault/task-tree.json"
+  > "$repo/tbv/task-tree.json"
 git -C "$repo" worktree add -q "$repo/.worktrees/S009" -b slice/S009
 out=$(cd "$repo" && "$SESSION_START" </dev/null 2>&1)
 if echo "$out" | grep -q "S003 · todo · \[S001\]" && echo "$out" | grep -q "leftover worktrees" \
@@ -25,11 +25,11 @@ fi
 rm -rf "$repo"
 
 repo=$(make_repo)
-mkdir -p "$repo/vault/memory" "$repo/vault/handoffs"
-echo "SESSION-SENTINEL" > "$repo/vault/memory/session.md"
-echo "HANDOFF-SENTINEL" > "$repo/vault/handoffs/current.md"
-echo '{"slices":[{"id":"S007","status":"building","depends_on":[],"title":"User can resume"}]}' > "$repo/vault/task-tree.json"
-git -C "$repo" add -A && git -C "$repo" commit -q -m "old vault"
+mkdir -p "$repo/tbv/memory" "$repo/tbv/handoffs"
+echo "SESSION-SENTINEL" > "$repo/tbv/memory/session.md"
+echo "HANDOFF-SENTINEL" > "$repo/tbv/handoffs/current.md"
+echo '{"slices":[{"id":"S007","status":"building","depends_on":[],"title":"User can resume"}]}' > "$repo/tbv/task-tree.json"
+git -C "$repo" add -A && git -C "$repo" commit -q -m "old tbv"
 out=$(cd "$repo" && "$SESSION_START" </dev/null 2>&1)
 if [ "$(echo "$out" | grep -c 'init-codebase')" -eq 1 ] && echo "$out" | grep -q 'S007' \
    && ! echo "$out" | grep -q 'SENTINEL'; then
@@ -37,8 +37,8 @@ if [ "$(echo "$out" | grep -c 'init-codebase')" -eq 1 ] && echo "$out" | grep -q
 else
   bad "a retired memory layer gets a one-line migration hint, never injected" "$out"
 fi
-if [ -f "$repo/vault/memory/session.md" ] && [ -f "$repo/vault/handoffs/current.md" ] \
-   && [ -z "$(git -C "$repo" status --porcelain -- vault)" ]; then
+if [ -f "$repo/tbv/memory/session.md" ] && [ -f "$repo/tbv/handoffs/current.md" ] \
+   && [ -z "$(git -C "$repo" status --porcelain -- tbv)" ]; then
   ok "session-start deletes nothing from a retired memory layer"
 else
   bad "session-start deletes nothing from a retired memory layer" "$(git -C "$repo" status --porcelain)"
@@ -87,7 +87,7 @@ mv "$horigin.away" "$horigin"
 if [ -z "$(TBV_OFFLINE=1 hz check)" ]; then ok "TBV_OFFLINE=1 never asks the remote"; else bad "TBV_OFFLINE=1 never asks the remote" "$(TBV_OFFLINE=1 hz check)"; fi
 nv=$(mktemp -d)
 out=$(cd "$nv" && HOME="$hhome" "$hhome/.tbv/scripts/session-start.sh" </dev/null 2>&1)
-if echo "$out" | grep -q "^update available"; then ok "session-start passes the notice on in a project with no vault"; else bad "session-start passes the notice on in a project with no vault" "$out"; fi
+if echo "$out" | grep -q "^update available"; then ok "session-start passes the notice on in a project with no tbv/ commits"; else bad "session-start passes the notice on in a project with no tbv/ commits" "$out"; fi
 out=$(cd "$nv" && echo '{"hook_event_name":"SessionStart"}' | HOME="$hhome" "$hhome/.tbv/scripts/session-start.sh" 2>&1)
 if echo "$out" | jq -e '.hookSpecificOutput.additionalContext | test("update available")' >/dev/null 2>&1; then
   ok "the notice reaches Claude Code as SessionStart context"
@@ -119,18 +119,18 @@ status=0; out=$(hz status) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "^installed: " && echo "$out" | grep -q "^modified: 2"; then ok "status exits 1 and lists what is wrong"; else bad "status exits 1 and lists what is wrong" "exit $status: $out"; fi
 HOME="$hhome" "$hsrc/install.sh" >/dev/null
 proj=$(mktemp -d)
-mkdir -p "$proj/vault"
-printf '# P\n- harness: 2099-01-01T00:00:00Z (abc1234)\n' > "$proj/vault/project.md"
-if hz require "$proj" | grep -q "^too old for this project: vault/project.md needs harness 2099-01-01T00:00:00Z or newer"; then
+mkdir -p "$proj/tbv"
+printf '# P\n- harness: 2099-01-01T00:00:00Z (abc1234)\n' > "$proj/tbv/project.md"
+if hz require "$proj" | grep -q "^too old for this project: tbv/project.md needs harness 2099-01-01T00:00:00Z or newer"; then
   ok "a project that pins a newer harness than the one installed says so"
 else
   bad "a project that pins a newer harness than the one installed says so" "$(hz require "$proj")"
 fi
-hz pin > "$proj/vault/project.md"
-if grep -q '^- harness: 20[0-9-]*T[0-9:]*Z ([0-9a-f]\{7\})$' "$proj/vault/project.md" && [ -z "$(hz require "$proj")" ]; then
+hz pin > "$proj/tbv/project.md"
+if grep -q '^- harness: 20[0-9-]*T[0-9:]*Z ([0-9a-f]\{7\})$' "$proj/tbv/project.md" && [ -z "$(hz require "$proj")" ]; then
   ok "pin writes the installed revision, and a project pinned to it is satisfied"
 else
-  bad "pin writes the installed revision, and a project pinned to it is satisfied" "$(cat "$proj/vault/project.md")"
+  bad "pin writes the installed revision, and a project pinned to it is satisfied" "$(cat "$proj/tbv/project.md")"
 fi
 hook=$(hz project-hook | jq -r '.hooks.SessionStart[0].hooks[0].command')
 empty=$(mktemp -d)
@@ -161,15 +161,15 @@ if grep -qE 'scribe|session\.md|hot\.md|handoffs' "$ROOT/PROTOCOL.md"; then
 else
   ok "CLAUDE.md names no scribe or memory file"
 fi
-if grep -qE 'Create directories:.*vault/(memory|handoffs)|Create vault/memory' "$ROOT/skills/init-codebase/SKILL.md"; then
+if grep -qE 'Create directories:.*tbv/(memory|handoffs)|Create tbv/memory' "$ROOT/skills/init-codebase/SKILL.md"; then
   bad "init-codebase no longer creates the memory layer" "found"
 else
   ok "init-codebase no longer creates the memory layer"
 fi
 if grep -q 'git rm -r' "$ROOT/skills/init-codebase/SKILL.md"; then
-  ok "init-codebase migrates an old vault with git rm"
+  ok "init-codebase migrates an old tbv/ folder with git rm"
 else
-  bad "init-codebase migrates an old vault with git rm" "no migration step"
+  bad "init-codebase migrates an old tbv/ folder with git rm" "no migration step"
 fi
 
 

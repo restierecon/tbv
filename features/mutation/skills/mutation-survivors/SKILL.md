@@ -18,7 +18,7 @@ If your tool didn't load this skill, read this file from
 `~/.tbv/skills/mutation-survivors/SKILL.md`; everything it asks for is gate.sh and files.
 
 ## 1. Measure — in a subagent, so the full mutant list stays out of your context
-Needs `gate.mutation` in vault/project.md (contract: README → Mutation). For a slice:
+Needs `gate.mutation` in tbv/project.md (contract: README → Mutation). For a slice:
 the survivors are already in the gate output. For the whole codebase: have a subagent
 run the `gate.mutation` command by hand with every source file in
 `$GATE_MUTATION_FILES`, then rank `.gate/mutation.log`. It returns ≤ 20 lines: the

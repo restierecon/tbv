@@ -158,14 +158,14 @@ cmd_status() {
 
 cmd_require() {
   local dir="${1:-.}" want have
-  [ -f "$dir/vault/project.md" ] || return 0
-  want=$(sed -n 's/^[-*][[:space:]]*harness:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$dir/vault/project.md" | head -1 | tr -d '\r`')
+  [ -f "$dir/tbv/project.md" ] || return 0
+  want=$(sed -n 's/^[-*][[:space:]]*harness:[[:space:]]*\([^[:space:]]*\).*/\1/p' "$dir/tbv/project.md" | head -1 | tr -d '\r`')
   [ -n "$want" ] || return 0
   have=$(field revision)
   { [ -n "$have" ] && [ "$have" != "unknown" ]; } || return 0
   if [[ "$have" < "$want" ]]; then
     echo "--- tbv install (tell the human once, before other work; never update it yourself) ---"
-    echo "too old for this project: vault/project.md needs harness $want or newer, $have is installed — run: $update_cmd"
+    echo "too old for this project: tbv/project.md needs harness $want or newer, $have is installed — run: $update_cmd"
   fi
 }
 
@@ -204,7 +204,7 @@ cmd_project_hook() {
         "hooks": [
           {
             "type": "command",
-            "command": "[ -x \"\$HOME/.tbv/scripts/harness.sh\" ] || echo 'tbv is not installed on this machine and this project (vault/) is built with it. Tell the human before other work: git clone ${origin:-<the tbv repository>} && ./install.sh'"
+            "command": "[ -x \"\$HOME/.tbv/scripts/harness.sh\" ] || echo 'tbv is not installed on this machine and this project (tbv/) is built with it. Tell the human before other work: git clone ${origin:-<the tbv repository>} && ./install.sh'"
           }
         ]
       }

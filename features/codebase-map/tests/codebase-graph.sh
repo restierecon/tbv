@@ -549,12 +549,12 @@ commit "$repo" fix
 out=$(features "$repo"); status=$?
 expect "a complete map passes" "$status $out" "0 PASS 2 features cover 3 of 3 files"
 git -C "$repo" checkout -q -b slice/S1
-mkdir -p "$repo/src/pay" "$repo/vault"
+mkdir -p "$repo/src/pay" "$repo/tbv"
 printf 'x = 1\n' > "$repo/src/pay/pay.py"
-printf '{}\n' > "$repo/vault/task-tree.json"
+printf '{}\n' > "$repo/tbv/task-tree.json"
 commit "$repo" pay
 out=$(features "$repo" --base main); status=$?
-expect "a file the change adds outside every feature fails; vault/ is never mapped" "$status $out" "1 FAIL 1 problem(s) in FEATURES.md:
+expect "a file the change adds outside every feature fails; tbv/ is never mapped" "$status $out" "1 FAIL 1 problem(s) in FEATURES.md:
   src/pay/pay.py is in no feature; add it to the feature it belongs to"
 git -C "$repo" checkout -q main
 printf 'x = 1\n' > "$repo/legacy.py"

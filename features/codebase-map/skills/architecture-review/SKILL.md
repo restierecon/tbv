@@ -21,11 +21,11 @@ pass-through earning nothing. If complexity reappears across N callers → it wa
 earning its keep. "Vanishes" is your refactor candidate.
 
 ## Process
-1. Read vault/project.md (domain language) and vault/decisions/ FIRST — never
+1. Read tbv/project.md (domain language) and tbv/decisions/ FIRST — never
    re-suggest what an ADR has already rejected, unless friction has become severe
    enough to say so explicitly ("contradicts ADR-00n, but worth reopening because…").
 2. Run `python3 ~/.tbv/scripts/codebase-graph.py build` (codebase-map skill), with
-   `--rules vault/architecture.json` if that file exists and `--coverage` if the project
+   `--rules tbv/architecture.json` if that file exists and `--coverage` if the project
    writes a report. Its flagged modules (cycles, rule violations, hubs, hotspots,
    untested code) seed the explore subagent's list, and each `why` line is a card's
    evidence. Signals, not verdicts: a flag becomes a card only after the deletion
@@ -51,14 +51,14 @@ earning its keep. "Vanishes" is your refactor candidate.
    terms · Risk of the change · Strength: Strong / Worth exploring / Speculative.
 
 ## Output & routing (this skill detects, never repairs)
-- Cards → vault/flags/pending-review.md, each with the 3-line triage block
+- Cards → tbv/flags/pending-review.md, each with the 3-line triage block
   (what / what it affects / cost to reverse)
 - Human-accepted candidates are grilled and planned like any feature — refactor slices
   run autonomously once the grill has settled the target design
 - Human-rejected candidates with load-bearing reasons → offer an ADR so this
   review never re-suggests them
 - A boundary the human wants held (no cycles here, domain never imports infra) →
-  offer it as a rule for vault/architecture.json; the gate's `arch` step then holds it
+  offer it as a rule for tbv/architecture.json; the gate's `arch` step then holds it
 - Attach the map: `.gate/graph.html` (regenerated, never committed) is named in the
   pending-review entry so the human can drill into the flagged modules
 - Reset slices_since_arch_review to 0 in task-tree.json (one counter drives both reviews)

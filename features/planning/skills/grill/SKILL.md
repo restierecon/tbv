@@ -37,7 +37,7 @@ this order, skipping what's already answered:
    none / minor / major (ui-prototype skill). Anything but none: run that skill now —
    contract, prototype, the human's `tbv approve` — before you stop. Layout,
    hierarchy, states and copy are settled there, not by a builder.
-8. **Where it must run** — only when vault/project.md has no `gate.ci` line yet: does
+8. **Where it must run** — only when tbv/project.md has no `gate.ci` line yet: does
    the project have CI that must be green before a slice lands (other operating
    systems, devices, a cloud)? Assume none of them. Yes → ask for a command that exits
    0 only when every required job passed at a commit, with `{sha}` where the commit
@@ -57,15 +57,15 @@ After /init-codebase, its numbered `[ASK USER]` questions come first: what the d
 claim against what the code shows, env vars read but undocumented, paths docs name
 that don't exist. Settle each one before the feature questions. An answer with a
 load-bearing why becomes an ADR; a dead path or variable becomes a cleanup candidate in
-vault/flags/pending-review.md, never a silent fix.
+tbv/flags/pending-review.md, never a silent fix.
 
 ## Side effects as you go
-- New domain term agreed? Add it to the Domain Language table in vault/project.md.
+- New domain term agreed? Add it to the Domain Language table in tbv/project.md.
 - A decision with a load-bearing rationale? Offer to record it as an ADR in
-  vault/decisions/ so future sessions don't re-litigate it — Context, Options with
+  tbv/decisions/ so future sessions don't re-litigate it — Context, Options with
   their trade-offs, Decision, Consequences.
 - An architectural boundary the human wants held ("domain never imports infra", "no
-  cycles in billing")? Offer it as a rule in vault/architecture.json, citing the ADR
+  cycles in billing")? Offer it as a rule in tbv/architecture.json, citing the ADR
   (codebase-map skill has the format); the Director commits it on main and the gate's
   `arch` step enforces it on every slice.
 

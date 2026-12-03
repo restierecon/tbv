@@ -112,7 +112,7 @@ Merges a green slice, records its last gate and turns it into a story.
 - uses: risk-gate, gate
 
 ## onboarding - Project onboarding
-Sets up a project's vault, gate lines and AGENTS.md.
+Sets up a project's tbv/ folder, gate lines and AGENTS.md.
 - code: features/onboarding/
 - verify: features/install/verify.sh
 - uses: gate-setup, codebase-map, install

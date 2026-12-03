@@ -3,7 +3,7 @@ import re
 import subprocess
 import sys
 
-SKIP_DIRS = {"node_modules", ".venv", "venv", ".git", ".gate", "vault", ".worktrees", "vendor", "__pycache__"}
+SKIP_DIRS = {"node_modules", ".venv", "venv", ".git", ".gate", "tbv", ".worktrees", "vendor", "__pycache__"}
 OUTPUT_DIRS = {"target", "build", "dist", "coverage", "out"}
 MAX_BYTES = 1_000_000
 DOC_EXT = {".md", ".rst", ".txt", ".adoc"}

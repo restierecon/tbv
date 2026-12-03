@@ -1,6 +1,6 @@
 ---
 name: configure-gates
-description: Use when gate.sh prints "SKIP (no gate.<step> in vault/project.md)", at /init-codebase, after a tooling slice merges or a human installs a tool the gate needed, or when a human asks to set up or review the gate commands. Detects the stack, writes every gate line the repo already supports, proves each one on main, and routes the rest — missing project tooling through /grill as a slice, machine tools and judgment calls to the human. Never keeps a line it hasn't seen pass on main, never changes a line a human set.
+description: Use when gate.sh prints "SKIP (no gate.<step> in tbv/project.md)", at /init-codebase, after a tooling slice merges or a human installs a tool the gate needed, or when a human asks to set up or review the gate commands. Detects the stack, writes every gate line the repo already supports, proves each one on main, and routes the rest — missing project tooling through /grill as a slice, machine tools and judgment calls to the human. Never keeps a line it hasn't seen pass on main, never changes a line a human set.
 ---
 
 # Configure Gates
@@ -16,7 +16,7 @@ If your tool didn't load this skill, read this file from
 ## When
 - /init-codebase (it runs the detector before its question round, and this skill after
   its first commit).
-- The first time gate.sh prints `SKIP (no gate.<step> in vault/project.md)` in a
+- The first time gate.sh prints `SKIP (no gate.<step> in tbv/project.md)` in a
   project, unless an open pending-review card already names that step.
 - After a tooling slice merges, or the human says a TOOL item is installed.
 
@@ -36,9 +36,9 @@ checkout. It reads only the repo's manifests and config, plus `PATH` for machine
 
 ## 2. Apply, then prove every new line on main
 1. On main with a clean tree: `detect-gates.py --apply`. It appends to the Gate
-   section of vault/project.md and to .gitignore; it never edits an existing line, and
+   section of tbv/project.md and to .gitignore; it never edits an existing line, and
    a second run changes nothing.
-2. Commit vault/project.md and .gitignore alone:
+2. Commit tbv/project.md and .gitignore alone:
    `chore(gate): configure gate commands`.
 3. Run `~/.tbv/scripts/gate.sh` once on main, in a background subagent if
    `gate.mutation` was written (a mutation run tests every mutant). Each written step

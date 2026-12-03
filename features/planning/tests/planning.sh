@@ -29,7 +29,7 @@ cat > "$PLANS/good.json" <<'JSON'
    "gates": {"self_review": null, "automated": "PASS", "reviewer": "APPROVED", "auditor": "skip: no auth, data access or external calls"}},
   {"id": "S011", "title": "Shopper can share a saved cart", "so_that": "a friend can buy for me",
    "status": "todo", "depends_on": ["S010", "S001", "S002"], "auditor_triggers": ["data-access", "user-input"],
-   "ui_contract": "vault/ui/cart-share/contract.md", "acceptance_criteria": ["share link opens the cart"],
+   "ui_contract": "tbv/ui/cart-share/contract.md", "acceptance_criteria": ["share link opens the cart"],
    "contract": "none: fixture",
    "verify": "tests/share_test.sh", "retry_count": 0,
    "risk": {"dimensions": {"blast_radius": 2, "reversibility": 1, "security": 3, "complexity": 2, "uncertainty": 1},
@@ -51,12 +51,12 @@ jq '.[0] |= del(.auditor_triggers)'     "$PLANS/good.json" > "$PLANS/missing-tri
 jq '.[1].auditor_triggers = ["database"]' "$PLANS/good.json" > "$PLANS/unknown-trigger.json"
 proj=$(mktemp -d)
 git -C "$proj" init -q -b main
-mkdir -p "$proj/vault"
-printf '# Stories\n\n## S001 — User can sign in\nAs a user...\n' > "$proj/vault/stories.md"
-echo '{"slices": [{"id": "S002"}]}' > "$proj/vault/task-tree.json"
-mkdir -p "$proj/vault/ui/cart-share"
-printf '# Share cart\n' > "$proj/vault/ui/cart-share/contract.md"
-approve_ui_in "$proj" vault/ui/cart-share/contract.md
+mkdir -p "$proj/tbv"
+printf '# Stories\n\n## S001 — User can sign in\nAs a user...\n' > "$proj/tbv/stories.md"
+echo '{"slices": [{"id": "S002"}]}' > "$proj/tbv/task-tree.json"
+mkdir -p "$proj/tbv/ui/cart-share"
+printf '# Share cart\n' > "$proj/tbv/ui/cart-share/contract.md"
+approve_ui_in "$proj" tbv/ui/cart-share/contract.md
 expect_plan "good plan passes (deps via draft, stories.md, task-tree)" good.json 0 "OK"
 expect_plan "a passing plan prints each slice's risk class and controls" good.json 0 "S011 · elevated"
 jq '.[0] |= del(.risk)'                 "$PLANS/good.json" > "$PLANS/no-risk.json"
@@ -73,10 +73,10 @@ expect_plan "an auditor trigger outside the vocabulary fails" unknown-trigger.js
 expect_plan "a missing draft fails"        nope.json            1 "no plan at"
 jq '.[0] |= del(.ui_contract)'          "$PLANS/good.json" > "$PLANS/missing-ui.json"
 jq '.[1].ui_contract = "src/ui.md"'     "$PLANS/good.json" > "$PLANS/bad-ui-path.json"
-jq '.[1].ui_contract = "vault/ui/nope/contract.md"' "$PLANS/good.json" > "$PLANS/absent-ui.json"
+jq '.[1].ui_contract = "tbv/ui/nope/contract.md"' "$PLANS/good.json" > "$PLANS/absent-ui.json"
 expect_plan "missing ui_contract fails, so no slice skips the UI decision" missing-ui.json 1 "S010: missing ui_contract"
-expect_plan "a ui_contract outside vault/ui/<slug>/contract.md fails" bad-ui-path.json 1 'S011: ui_contract "src/ui.md" must be null'
-expect_plan "a ui_contract that does not exist fails" absent-ui.json 1 "S011: NOT APPROVED vault/ui/nope/contract.md — no such contract"
+expect_plan "a ui_contract outside tbv/ui/<slug>/contract.md fails" bad-ui-path.json 1 'S011: ui_contract "src/ui.md" must be null'
+expect_plan "a ui_contract that does not exist fails" absent-ui.json 1 "S011: NOT APPROVED tbv/ui/nope/contract.md — no such contract"
 printf '# Features\n\n## cart - Cart\nA shopper keeps items to buy.\n- code: src/cart/\n' > "$proj/FEATURES.md"
 expect_plan "with a FEATURES.md, a slice must name its feature" good.json 1 "S010: feature must name the FEATURES.md entry it belongs to (got: none)"
 jq '.[0].feature = "cart" | .[1].feature = "cart"' "$PLANS/good.json" > "$PLANS/featured.json"
@@ -86,8 +86,8 @@ expect_plan "a feature missing from FEATURES.md fails unless the slice adds it" 
 jq '.[1].risk.scope.files += ["FEATURES.md"]' "$PLANS/new-feature.json" > "$PLANS/adds-feature.json"
 expect_plan "a slice that has FEATURES.md in scope may add its feature" adds-feature.json 0 "OK"
 rm "$proj/FEATURES.md"
-echo '<p>v2</p>' > "$proj/vault/ui/cart-share/prototype.html"
-expect_plan "a ui_contract edited after the human approved it fails" good.json 1 "S011: NOT APPROVED vault/ui/cart-share/contract.md"
+echo '<p>v2</p>' > "$proj/tbv/ui/cart-share/prototype.html"
+expect_plan "a ui_contract edited after the human approved it fails" good.json 1 "S011: NOT APPROVED tbv/ui/cart-share/contract.md"
 rm -rf "$proj" "$PLANS"
 if grep -q '^tools: Read, Grep, Glob, Write$' "$ROOT/agents/planner.md"; then ok "planner keeps no shell: the Director runs check-plan.sh"; else bad "planner keeps no shell: the Director runs check-plan.sh" "tools changed"; fi
 for s in clean-diff harden-diff mutation-survivors resilience deploy-readiness audit-and-privacy; do

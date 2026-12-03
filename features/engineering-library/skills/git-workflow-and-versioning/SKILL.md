@@ -1,6 +1,6 @@
 ---
 name: git-workflow-and-versioning
-description: Structures git workflow practices. Not for slices in a vault/ project (the global protocol's Git Discipline covers those). Use for ad-hoc work when committing, branching, resolving conflicts, or when you need to organize work across multiple parallel streams. Use when cutting a release, choosing a semantic version bump, tagging, or writing a changelog.
+description: Structures git workflow practices. Not for slices in a tbv/ project (the global protocol's Git Discipline covers those). Use for ad-hoc work when committing, branching, resolving conflicts, or when you need to organize work across multiple parallel streams. Use when cutting a release, choosing a semantic version bump, tagging, or writing a changelog.
 ---
 
 # Git Workflow and Versioning
@@ -13,7 +13,7 @@ Git is your safety net. Treat commits as save points, branches as sandboxes, and
 
 Always. Every code change flows through git.
 
-**In a vault-tracked project running the Autonomous Engineering Protocol**, the
+**In a tbv-tracked project running the Autonomous Engineering Protocol**, the
 branch naming (`slice/<ID>`, not `feature/<description>`) and worktree location
 (`.worktrees/<ID>` inside the repo, not a sibling directory) in that protocol's
 Git Discipline section take precedence over the generic conventions

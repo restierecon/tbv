@@ -24,7 +24,7 @@ Search the code for the logger, request ID, metrics and tracing setup already in
 (`getLogger`, `logger.`, `pino`, `winston`, `slog`, `structlog`, `request_id`,
 `x-request-id`, `prom`, `opentelemetry`). Reuse that logger, its format and its
 request ID. Never add a second logger or a telemetry library: a new dependency needs
-its one-line justification, and in a vault project an ADR. If nothing is set up, use
+its one-line justification, and in a TBV project an ADR. If nothing is set up, use
 the standard library (Python `logging`, Go `log/slog`, Node `console` with one JSON
 object per line).
 
@@ -126,7 +126,7 @@ what happened. No logging decorators, wrappers or helper classes of your own, un
 the project already uses them. A junior engineer should see what is logged by reading
 the function.
 
-## In a vault project
+## In a TBV project
 A slice that adds an I/O path carries a criterion like "logs one `<event>` event with
 the request ID, outcome and duration" (slice-planning skill). Build exactly that.
 Telemetry the slice doesn't need, and gaps you notice elsewhere, go under FLAG

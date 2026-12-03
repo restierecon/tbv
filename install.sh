@@ -119,10 +119,10 @@ if want copilot; then
         hooks: {
           SessionStart: [hook("session-start.sh")],
           UserPromptSubmit: [hook("approve-chat.sh")],
-          PreToolUse:   [hook("guard.sh"), hook("vault-guard.sh")],
-          PostToolUse:  [hook("lint.sh"), hook("vault-guard.sh"), hook("tbv"; " hook")],
-          PostToolUseFailure: [hook("vault-guard.sh")],
-          SubagentStop: [hook("vault-guard.sh")],
+          PreToolUse:   [hook("guard.sh"), hook("tbv-guard.sh")],
+          PostToolUse:  [hook("lint.sh"), hook("tbv-guard.sh"), hook("tbv"; " hook")],
+          PostToolUseFailure: [hook("tbv-guard.sh")],
+          SubagentStop: [hook("tbv-guard.sh")],
           Stop:         [hook("checkpoint.sh")]
         }
       }' > "$hooks_tmp"
@@ -148,14 +148,14 @@ if want cursor; then
       hooks: {
         sessionStart:         [{command: ($s + "/session-start.sh")}],
         beforeSubmitPrompt:   [{command: ($s + "/approve-chat.sh")}],
-        preToolUse:           [{command: ($s + "/guard.sh"), failClosed: true}, {command: ($s + "/vault-guard.sh")}, {command: ($s + "/tbv pre"), matcher: "Shell"}],
+        preToolUse:           [{command: ($s + "/guard.sh"), failClosed: true}, {command: ($s + "/tbv-guard.sh")}, {command: ($s + "/tbv pre"), matcher: "Shell"}],
         beforeShellExecution: [{command: ($s + "/guard.sh"), failClosed: true}],
         beforeReadFile:       [{command: ($s + "/guard.sh"), failClosed: true}],
         afterFileEdit:        [{command: ($s + "/lint.sh")}],
-        postToolUse:          [{command: ($s + "/lint.sh")}, {command: ($s + "/vault-guard.sh")}],
-        postToolUseFailure:   [{command: ($s + "/vault-guard.sh")}],
-        subagentStart:        [{command: ($s + "/vault-guard.sh")}],
-        subagentStop:         [{command: ($s + "/vault-guard.sh")}],
+        postToolUse:          [{command: ($s + "/lint.sh")}, {command: ($s + "/tbv-guard.sh")}],
+        postToolUseFailure:   [{command: ($s + "/tbv-guard.sh")}],
+        subagentStart:        [{command: ($s + "/tbv-guard.sh")}],
+        subagentStop:         [{command: ($s + "/tbv-guard.sh")}],
         stop:                 [{command: ($s + "/checkpoint.sh")}]
       }
     }' > "$hooks_tmp"

@@ -224,7 +224,7 @@ matches "no manifest: test is an ASK" "$out" '^ASK    gate\.test — no manifest
 rm -rf "$d"
 
 d=$(repo pyproject.toml '[project]
-dependencies = ["pytest", "pytest-cov"]' vault/project.md '# Shop
+dependencies = ["pytest", "pytest-cov"]' tbv/project.md '# Shop
 ## Gate
 - gate.test: python3 -m pytest -q
 - gate.lint: none')
@@ -246,7 +246,7 @@ fi
 rm -rf "$d"
 
 echo "== detect-gates.py --apply =="
-d=$(repo pom.xml '<project></project>' .gitignore '.env' vault/project.md '# Shop
+d=$(repo pom.xml '<project></project>' .gitignore '.env' tbv/project.md '# Shop
 
 ## Gate
 - gate.lint: none
@@ -254,7 +254,7 @@ d=$(repo pom.xml '<project></project>' .gitignore '.env' vault/project.md '# Sho
 ## Domain Language
 | Term | Meaning |')
 status=0; out=$(detect --apply "$d") || status=$?
-gate_section=$(sed -n '/^## Gate/,/^## Domain/p' "$d/vault/project.md")
+gate_section=$(sed -n '/^## Gate/,/^## Domain/p' "$d/tbv/project.md")
 want_section='## Gate
 - gate.lint: none
 - gate.types: none
@@ -275,14 +275,14 @@ if [ "$(cat "$d/.gitignore")" = "$(printf '.env\ntarget/\n.gate/')" ]; then
 else
   bad "apply gitignores what the new commands write, and .gate/" "$(cat "$d/.gitignore")"
 fi
-if ! grep -q 'gate\.crap\|gate\.mutation' "$d/vault/project.md"; then
+if ! grep -q 'gate\.crap\|gate\.mutation' "$d/tbv/project.md"; then
   ok "apply never writes a step that still needs a slice"
 else
-  bad "apply never writes a step that still needs a slice" "$(cat "$d/vault/project.md")"
+  bad "apply never writes a step that still needs a slice" "$(cat "$d/tbv/project.md")"
 fi
-before=$(cat "$d/vault/project.md" "$d/.gitignore")
+before=$(cat "$d/tbv/project.md" "$d/.gitignore")
 out=$(detect --apply "$d")
-if [ "$before" = "$(cat "$d/vault/project.md" "$d/.gitignore")" ] && echo "$out" | grep -qx "WROTE vault/project.md: nothing new"; then
+if [ "$before" = "$(cat "$d/tbv/project.md" "$d/.gitignore")" ] && echo "$out" | grep -qx "WROTE tbv/project.md: nothing new"; then
   ok "a second apply changes nothing"
 else
   bad "a second apply changes nothing" "$out"
@@ -291,19 +291,19 @@ rm -rf "$d"
 
 d=$(repo go.mod 'module x')
 status=0; out=$(detect --apply "$d") || status=$?
-if [ "$status" -ne 0 ] && echo "$out" | grep -q "no vault/project.md"; then
-  ok "apply refuses without vault/project.md"
+if [ "$status" -ne 0 ] && echo "$out" | grep -q "no tbv/project.md"; then
+  ok "apply refuses without tbv/project.md"
 else
-  bad "apply refuses without vault/project.md" "exit $status: $out"
+  bad "apply refuses without tbv/project.md" "exit $status: $out"
 fi
 rm -rf "$d"
 
-d=$(repo go.mod 'module x' vault/project.md '# Shop')
+d=$(repo go.mod 'module x' tbv/project.md '# Shop')
 detect --apply "$d" >/dev/null
-if grep -qx '## Gate' "$d/vault/project.md" && grep -qx -- '- gate.test: go test ./...' "$d/vault/project.md"; then
+if grep -qx '## Gate' "$d/tbv/project.md" && grep -qx -- '- gate.test: go test ./...' "$d/tbv/project.md"; then
   ok "apply adds a Gate section when project.md has none"
 else
-  bad "apply adds a Gate section when project.md has none" "$(cat "$d/vault/project.md")"
+  bad "apply adds a Gate section when project.md has none" "$(cat "$d/tbv/project.md")"
 fi
 rm -rf "$d"
 

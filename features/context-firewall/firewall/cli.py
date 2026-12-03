@@ -78,7 +78,7 @@ def cmd_run(args: argparse.Namespace) -> int:
 
 def _project_command(step: str) -> Optional[str]:
     root = find_root(os.getcwd())
-    project = root / "vault" / "project.md"
+    project = root / "tbv" / "project.md"
     if project.is_file():
         for line in project.read_text(encoding="utf-8", errors="replace").splitlines():
             match = re.match(rf"^[-*]\s*gate\.{step}:\s*`?(.+?)`?\s*$", line)
@@ -100,7 +100,7 @@ def _project_command(step: str) -> Optional[str]:
 def cmd_step(args: argparse.Namespace) -> int:
     command = _project_command(args.step)
     if not command:
-        _err(f"tbv {args.step}: no command found (vault/project.md gate.{args.step}, package.json scripts.{args.step}); use tbv run -- <command>")
+        _err(f"tbv {args.step}: no command found (tbv/project.md gate.{args.step}, package.json scripts.{args.step}); use tbv run -- <command>")
         return 2
     extra = " ".join(args.extra)
     full = f"{command} {extra}".strip()

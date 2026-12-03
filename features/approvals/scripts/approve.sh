@@ -4,7 +4,7 @@
 [ -f "$(dirname "$0")/jq-text.sh" ] && . "$(dirname "$0")/jq-text.sh"
 
 usage() {
-  echo "usage: tbv approve [<slice-id> | vault/ui/<feature-slug>/contract.md]" >&2
+  echo "usage: tbv approve [<slice-id> | tbv/ui/<feature-slug>/contract.md]" >&2
   echo "  no argument: walks through everything waiting on a human (authorizations, merges, downgrades, UI designs)" >&2
   echo "  <slice-id>:  that slice's pending approvals, including ones denied before" >&2
   echo "  <contract>:  that UI design, exactly as its folder is now" >&2
@@ -73,8 +73,8 @@ finish() {
 
 show_diff() {
   echo "--- diff of slice/$diff_id against $base (patch_id $diff_patch) ---"
-  git -C "$root" diff --stat "$diff_range" -- . ':(exclude)vault' | cat
-  git -C "$root" -c core.pager="${TBV_DIFF_PAGER:-less -RFX}" diff --color=auto "$diff_range" -- . ':(exclude)vault'
+  git -C "$root" diff --stat "$diff_range" -- . ':(exclude)tbv' | cat
+  git -C "$root" -c core.pager="${TBV_DIFF_PAGER:-less -RFX}" diff --color=auto "$diff_range" -- . ':(exclude)tbv'
 }
 
 offer_risk() {
@@ -131,15 +131,15 @@ target="${1:-}"
 [ -n "$target" ] && explicit=1
 
 case "$target" in
-  vault/ui/*/contract.md) ui_item "$target" ;;
-  vault/*|*/*) usage ;;
+  tbv/ui/*/contract.md) ui_item "$target" ;;
+  tbv/*|*/*) usage ;;
   '')
     ids=()
     while IFS= read -r id; do ids+=("$id"); done < <(slice_ids)
     for id in "${ids[@]}"; do slice_items "$id" </dev/null; done
     while IFS= read -r c; do ui_item "$c"; done < <(ui_contracts) ;;
   *)
-    slice_known "$target" || refuse "slice $target is not in vault/task-tree.json"
+    slice_known "$target" || refuse "slice $target is not in tbv/task-tree.json"
     slice_items "$target"
     [ "$offered" -gt 0 ] || { echo "Nothing about $target is waiting on you."; exit 0; } ;;
 esac

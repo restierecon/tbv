@@ -19,12 +19,12 @@ emit() {
 }
 
 notice=$("$here/harness.sh" check 2>/dev/null)
-if [ ! -d vault ]; then
+if [ ! -d tbv ]; then
   [ -z "$notice" ] || printf '%s\n' "$notice" | emit
   exit 0
 fi
 
-"$(dirname "$0")/vault-guard.sh" --snapshot </dev/null >/dev/null 2>&1
+"$(dirname "$0")/tbv-guard.sh" --snapshot </dev/null >/dev/null 2>&1
 
 if [ -f AGENTS.md ] && grep -qF '<!-- skeletoncrew:protocol:begin' AGENTS.md; then
   "$(dirname "$0")/agents-md.sh" . >/dev/null 2>&1
@@ -34,14 +34,14 @@ context() {
   [ -z "$notice" ] || printf '%s\n' "$notice"
   "$here/harness.sh" require . 2>/dev/null
 
-  if [ -d vault/memory ] || [ -d vault/handoffs ]; then
-    echo "!! retired memory layer found (vault/memory or vault/handoffs): remove it via the init-codebase migration step (clean tree, git rm, own commit)."
+  if [ -d tbv/memory ] || [ -d tbv/handoffs ]; then
+    echo "!! retired memory layer found (tbv/memory or tbv/handoffs): remove it via the init-codebase migration step (clean tree, git rm, own commit)."
   fi
 
-  if [ -f vault/task-tree.json ] && command -v jq >/dev/null 2>&1; then
+  if [ -f tbv/task-tree.json ] && command -v jq >/dev/null 2>&1; then
     echo "--- live slices (id · status · depends_on · title) ---"
     jq -r '.slices[]? | "\(.id) · \(.status) · [\((.depends_on // []) | join(","))] · \(.title)"' \
-      vault/task-tree.json 2>/dev/null | head -40
+      tbv/task-tree.json 2>/dev/null | head -40
     held=$("$here/risk-gate.sh" pending 2>&1)
     if [ -n "$held" ]; then
       echo "--- risk gate (slices that can't start yet) ---"

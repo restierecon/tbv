@@ -1,18 +1,18 @@
 ---
 name: harvest
-description: Turn merged slices into user stories in vault/stories.md and prune them from vault/task-tree.json. Use after slices merge, when the task tree has grown stale with done slices, or when asked to run /harvest.
+description: Turn merged slices into user stories in tbv/stories.md and prune them from tbv/task-tree.json. Use after slices merge, when the task tree has grown stale with done slices, or when asked to run /harvest.
 ---
 
-Harvest every merged slice out of vault/task-tree.json into vault/stories.md, then
+Harvest every merged slice out of tbv/task-tree.json into tbv/stories.md, then
 prune it from the tree. Safe to re-run — already-harvested slices are skipped, and a
 slice that isn't merged is never pruned. The Director runs it inline, never via a
 subagent (only the Director writes task-tree.json) — after every merge for that one
 slice, or as /harvest to backfill many.
 
-1. If vault/ does not exist, stop and offer /init-codebase. If vault/stories.md is
+1. If tbv/ does not exist, stop and offer /init-codebase. If tbv/stories.md is
    missing, create it with the header "# Shipped Stories" and the line
    "One entry per merged slice, newest last. task-tree.json holds live work only."
-2. Read vault/task-tree.json. Candidates are slices whose every applicable gate
+2. Read tbv/task-tree.json. Candidates are slices whose every applicable gate
    passed (auditor may be null only if its triggers never matched).
 3. Confirm each candidate is actually on main: `git tag -l "<ID>-done"`, falling back
    to `git log main --oneline --grep "(<ID>)"`. No evidence of a merge → leave the
@@ -43,13 +43,13 @@ slice, or as /harvest to backfill many.
    - Meta line: shipped date (`git log -1 --format=%ad --date=short <ID>-done`, else
      the merge commit's date, else today) · the slice's `feature` (left out when it
      has none) · reviewer rejections
-     (count lines in vault/log.jsonl with that `slice` and `"verdict":"REJECTED"`; fall back to
+     (count lines in tbv/log.jsonl with that `slice` and `"verdict":"REJECTED"`; fall back to
      `retry_count`) · risk class and score (the last `risk` line for the slice in
      log.jsonl; `risk: unassessed` for a slice that predates the risk gate) · the tag name.
    - Bullets: one per acceptance criterion, rewritten as behavior a user can observe.
      Drop implementation detail; keep numbers, limits, and error behavior exact.
 6. Delete the harvested slices from task-tree.json. Leave `depends_on` entries that
    name them alone — an ID with no matching slice is satisfied by definition.
-7. Commit both files together: `docs(vault): harvest <n> stories, prune task tree`.
+7. Commit both files together: `docs(tbv): harvest <n> stories, prune task tree`.
 8. Report a table — ID · harvested / skipped (already in stories.md) / kept (unmerged)
    — plus the slice count remaining in the tree.

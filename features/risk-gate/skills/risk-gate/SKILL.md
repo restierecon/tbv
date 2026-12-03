@@ -35,7 +35,7 @@ builder (spawn checked) → gate.sh (`scope` step) → reviewer → auditor → 
 ```
 Never write `score` or `class`: they are computed, and check-plan.sh rejects a
 hand-set value that disagrees. `scope.files` are shell patterns (`*` crosses `/`);
-list the tests the slice adds too. `vault/` never counts toward scope.
+list the tests the slice adds too. `tbv/` never counts toward scope.
 
 ## Rating the five dimensions (0-4 each)
 | Dimension | 0 | 1 | 2 | 3 | 4 |
@@ -47,7 +47,7 @@ list the tests the slice adds too. `vault/` never counts toward scope.
 | uncertainty | the codebase already does this | minor unknowns | a pattern new to the codebase | unfamiliar tech, unclear root cause | speculative |
 
 Score = round((25·blast + 25·reversibility + 25·security + 10·complexity + 15·uncertainty) / 4),
-0-100. Weights and thresholds live in `vault/risk-policy.json` when a human sets them.
+0-100. Weights and thresholds live in `tbv/risk-policy.json` when a human sets them.
 
 ## Classes and what each one requires
 | Score | Class | Controls (cumulative) | Autonomy |
@@ -60,7 +60,7 @@ Score = round((25·blast + 25·reversibility + 25·security + 10·complexity + 1
 Any non-empty `auditor_triggers` adds the auditor at every class, as before. The
 reviewer gate is never dropped: low keeps it.
 
-## Policy (`vault/risk-policy.json`, human-only, optional)
+## Policy (`tbv/risk-policy.json`, human-only, optional)
 ```json
 {"thresholds": {"moderate": 21, "elevated": 41, "high": 61, "critical": 81},
  "weights": {"blast_radius": 25, "reversibility": 25, "security": 25, "complexity": 10, "uncertainty": 15}}
@@ -69,7 +69,7 @@ Each value is the lowest score of its class. Omitted keys keep the defaults abov
 Thresholds must rise (1 ≤ moderate < elevated < high < critical ≤ 100) and weights must
 be whole numbers summing to 100, or every risk-gate.sh call fails closed. The floors
 below aren't configurable. A human edits this file between tool calls and commits it.
-guard.sh and vault-guard.sh keep agents out, and gate.sh fails a slice branch that
+guard.sh and tbv-guard.sh keep agents out, and gate.sh fails a slice branch that
 changes it.
 
 ## Floors — a low score never hides these
@@ -124,8 +124,8 @@ lists what is waiting (with no argument, every pending authorization, merge, dow
 and UI design; with an ID, that slice's), shows a change brief and the assessment (for merge: the full diff and the
 controls), asks approve/reject/skip for each, and records each decision in `.git/tbv/approvals.jsonl` with the approver's git email, the
 assessment hash and, for merge, the patch-id. A later decision supersedes an earlier
-one; a denial blocks. No agent can write that ledger or `vault/risk-policy.json`:
-guard.sh refuses it, and vault-guard.sh restores either file if a tool call changes it.
+one; a denial blocks. No agent can write that ledger or `tbv/risk-policy.json`:
+guard.sh refuses it, and tbv-guard.sh restores either file if a tool call changes it.
 Never ask the human to paste a command into an agent's shell; it will refuse.
 In the chat of an interactive Claude Code session, a local Cursor window or a local VS
 Code window, the human can instead send `tbv approve <ID>` as a chat message: a prompt
@@ -140,7 +140,7 @@ Every slice names its rollback before building. After merge, a revert is logged:
 `risk-gate.sh calibrate` reads those, scope expansions, auditor blocks and escalations
 per class and lists `UNDERESTIMATE?` slices for the retro. It never changes thresholds,
 and a streak of clean slices is never a reason to loosen them. Only a human edits
-`vault/risk-policy.json`.
+`tbv/risk-policy.json`.
 
 ## Hazards from the diff — the plan can raise a class, never hide one
 The assessment is a prediction. At merge, `check <ID> merge` reads the real diff and
@@ -165,7 +165,7 @@ asks for the approval before trying to land.
 - A real hazard the plan missed: add it to `risk.hazards`, `assess`, and log it — the
   reassessment is recorded as a risk-underestimate.
 - A false match on this slice: the human's merge approval covers it; they see the diff.
-- A rule that keeps misfiring: a human edits it in `vault/risk-policy.json`
+- A rule that keeps misfiring: a human edits it in `tbv/risk-policy.json`
   (`{"diff_paths": {"auth": "<regex>"}}`, `""` switches one off). Paths are matched
   lowercased. An invalid regex or an unknown hazard fails every call closed.
 
