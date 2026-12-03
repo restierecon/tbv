@@ -371,8 +371,8 @@ expect_block "subagent cannot write tbv/ through git diff --output" guard_bash '
 expect_allow "subagent may grep stories.md"               guard_bash 'grep -n S001 tbv/stories.md' builder
 expect_allow "subagent may run tests"                     guard_bash 'python -m pytest -q' builder
 expect_allow "subagent may run noisy commands through tbv run" guard_bash 'tbv run -- npm test' builder
-expect_allow "subagent may run gate.sh from the ~/.tbv install" guard_bash '~/.tbv/scripts/gate.sh test -- tests/cart' builder
-expect_allow "subagent may run the installed tbv CLI by path" guard_bash '~/.tbv/scripts/tbv run -- pytest -q' builder
+expect_allow "subagent may run gate.sh from the ~/.tbv install" guard_bash "$HOME/.tbv/scripts/gate.sh test -- tests/cart" builder
+expect_allow "subagent may run the installed tbv CLI by path" guard_bash "$HOME/.tbv/scripts/tbv run -- pytest -q" builder
 expect_block "subagent cannot write tbv/ by absolute path" guard_bash 'cp x /home/me/app/tbv/stories.md' builder
 }
 expect_block "subagent cannot NotebookEdit task-tree.json" guard_raw '{"tool_name":"NotebookEdit","agent_id":"a","agent_type":"builder","tool_input":{"notebook_path":"tbv/task-tree.json"}}'
