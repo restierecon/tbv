@@ -67,7 +67,7 @@ repo=$(stack_repo python \
 check_stack python src/shop/pricing.py price src/shop/shipping.py
 
 install_home=$(mktemp -d)
-HOME="$install_home" "$REPO/install.sh" >/dev/null 2>&1
+HOME="$install_home" "$REPO/scripts/install.sh" >/dev/null 2>&1
 for variant in coverage pytest-cov; do
   echo "== Python: gate lines written by detect-gates.py ($variant) =="
   repo=$(mktemp -d)

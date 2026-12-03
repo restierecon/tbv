@@ -56,17 +56,17 @@ cp -R "$ROOT/scripts" "$hhome/.tbv/scripts"
 cp "$ROOT/scripts/gate.sh" "$hsrc/scripts/gate.sh"
 echo one > "$hsrc/agents/a.md"
 # shellcheck disable=SC2016
-printf '#!/bin/bash\nsrc=$(cd "$(dirname "$0")" && pwd)\ncp "$src"/agents/*.md "$HOME/.tbv/agents/"\n"$HOME/.tbv/scripts/harness.sh" stamp "$src"\n' > "$hsrc/install.sh"
-chmod +x "$hsrc/install.sh"
+printf '#!/bin/bash\nsrc=$(cd "$(dirname "$0")/.." && pwd)\ncp "$src"/agents/*.md "$HOME/.tbv/agents/"\n"$HOME/.tbv/scripts/harness.sh" stamp "$src"\n' > "$hsrc/scripts/install.sh"
+chmod +x "$hsrc/scripts/install.sh"
 git -C "$hsrc" add -A && git -C "$hsrc" commit -q -m one
 git -C "$hsrc" remote add origin "$horigin" && git -C "$hsrc" push -q -u origin main
 hurl=$(git -C "$hsrc" remote get-url origin)
-HOME="$hhome" "$hsrc/install.sh" >/dev/null
+HOME="$hhome" "$hsrc/scripts/install.sh" >/dev/null
 if [ -z "$(hz check)" ]; then ok "check is silent when the install matches its clone and the remote"; else bad "check is silent when the install matches its clone and the remote" "$(hz check)"; fi
 echo two > "$hsrc/agents/a.md"
 git -C "$hsrc" commit -q -am two
 out=$(hz check)
-if echo "$out" | grep -q "^outdated: .* is installed, and its clone at $hsrc is already at $(git -C "$hsrc" rev-parse --short=7 HEAD) — run: $hsrc/install.sh" \
+if echo "$out" | grep -q "^outdated: .* is installed, and its clone at $hsrc is already at $(git -C "$hsrc" rev-parse --short=7 HEAD) — run: $hsrc/scripts/install.sh" \
    && echo "$out" | head -1 | grep -q "tell the human once"; then
   ok "a clone that was pulled but not installed is reported, with the command that fixes it"
 else
@@ -74,7 +74,7 @@ else
 fi
 git -C "$hsrc" push -q origin main
 git -C "$hsrc" reset -q --hard HEAD~1
-HOME="$hhome" "$hsrc/install.sh" >/dev/null
+HOME="$hhome" "$hsrc/scripts/install.sh" >/dev/null
 out=$(hz check)
 if echo "$out" | grep -q "^update available: $hurl is at $(git -C "$horigin" rev-parse --short=7 main), ahead of the clone at $hsrc — run: $hhome/.tbv/scripts/tbv update"; then
   ok "a remote that moved ahead of the clone is reported as an update"
@@ -117,7 +117,7 @@ else
 fi
 status=0; out=$(hz status) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "^installed: " && echo "$out" | grep -q "^modified: 2"; then ok "status exits 1 and lists what is wrong"; else bad "status exits 1 and lists what is wrong" "exit $status: $out"; fi
-HOME="$hhome" "$hsrc/install.sh" >/dev/null
+HOME="$hhome" "$hsrc/scripts/install.sh" >/dev/null
 proj=$(mktemp -d)
 mkdir -p "$proj/tbv"
 printf '# P\n- harness: 2099-01-01T00:00:00Z (abc1234)\n' > "$proj/tbv/project.md"
@@ -134,14 +134,14 @@ else
 fi
 hook=$(hz project-hook | jq -r '.hooks.SessionStart[0].hooks[0].command')
 empty=$(mktemp -d)
-if HOME="$empty" sh -c "$hook" | grep -q "tbv is not installed on this machine.*git clone $hurl && ./install.sh" \
+if HOME="$empty" sh -c "$hook" | grep -q "tbv is not installed on this machine.*git clone $hurl && ./scripts/install.sh" \
    && [ -z "$(HOME="$hhome" sh -c "$hook")" ]; then
   ok "the project hook speaks only on a machine with no install, and names the repository to clone"
 else
   bad "the project hook speaks only on a machine with no install, and names the repository to clone" "$hook"
 fi
 git -C "$hsrc" remote set-url origin "https://user:s3cret@example.test/x.git"
-HOME="$hhome" "$hsrc/install.sh" >/dev/null
+HOME="$hhome" "$hsrc/scripts/install.sh" >/dev/null
 if grep -q '^origin=https://example.test/x.git$' "$hhome/.tbv/tbv.version" && ! grep -q s3cret "$hhome/.tbv/tbv.version"; then
   ok "credentials in the clone's remote URL never reach the stamp"
 else

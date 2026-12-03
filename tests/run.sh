@@ -17,7 +17,7 @@ fi
 
 TBV_BUILD=$(mktemp -d)
 export TBV_BUILD
-"$REPO/assemble.sh" "$TBV_BUILD"
+"$REPO/scripts/assemble.sh" "$TBV_BUILD"
 
 failed=()
 for t in "$REPO"/features/*/tests/*.sh; do

@@ -8,7 +8,7 @@ TBV="$LIVE_HOME/.tbv/scripts"
 pass=0
 fail=0
 
-HOME="$LIVE_HOME" TBV_TOOLS=claude,copilot,cursor TBV_OFFLINE=1 "$REPO/install.sh" > "$LIVE_HOME/install.log" 2>&1 || { cat "$LIVE_HOME/install.log"; exit 1; }
+HOME="$LIVE_HOME" TBV_TOOLS=claude,copilot,cursor TBV_OFFLINE=1 "$REPO/scripts/install.sh" > "$LIVE_HOME/install.log" 2>&1 || { cat "$LIVE_HOME/install.log"; exit 1; }
 
 git -C "$DEMO" init -q -b main
 git -C "$DEMO" config user.email live@example.com

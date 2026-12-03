@@ -1,10 +1,10 @@
 #!/bin/bash
 set -e
 
-REPO="$(cd "$(dirname "$0")" && pwd)"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SRC=$(mktemp -d)
 trap 'rm -rf "$SRC"' EXIT
-"$REPO/assemble.sh" "$SRC"
+"$REPO/scripts/assemble.sh" "$SRC"
 # shellcheck source=/dev/null
 . "$SRC/scripts/jq-text.sh"
 DEST="$HOME/.tbv"

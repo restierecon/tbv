@@ -6,10 +6,10 @@ again after an editor update that mentions hooks. It takes about 20 minutes.
 
 ## Setup (once)
 
-1. Install tbv: `git clone <tbv> ~/tbv && cd ~/tbv && ./install.sh`.
+1. Install tbv: `git clone <tbv> ~/tbv && cd ~/tbv && ./scripts/install.sh`.
    - Check the summary. It should show Copilot hooks at `~/.copilot/hooks/tbv.json`,
      and Cursor hooks at `~/.cursor/hooks.json`.
-   - If Cursor isn't listed, re-run with `TBV_TOOLS=copilot,cursor ./install.sh`.
+   - If Cursor isn't listed, re-run with `TBV_TOOLS=copilot,cursor ./scripts/install.sh`.
 2. Make a scratch project that has a slice waiting on you:
    ```bash
    mkdir -p ~/tbv-check && cd ~/tbv-check && git init -q && git commit -q --allow-empty -m init

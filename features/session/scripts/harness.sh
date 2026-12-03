@@ -109,9 +109,9 @@ findings() {
     local_head=$(git -C "$src" rev-parse HEAD)
     if [ "$local_head" != "$commit" ]; then
       if git -C "$src" merge-base --is-ancestor "$commit" "$local_head" 2>/dev/null; then
-        echo "outdated: $(short "$commit") ($revision) is installed, and its clone at $src is already at $(short "$local_head") — run: $src/install.sh"
+        echo "outdated: $(short "$commit") ($revision) is installed, and its clone at $src is already at $(short "$local_head") — run: $src/scripts/install.sh"
       else
-        echo "mismatch: $(short "$commit") ($revision) is installed, and its clone at $src is on a different commit, $(short "$local_head") — run: $src/install.sh"
+        echo "mismatch: $(short "$commit") ($revision) is installed, and its clone at $src is on a different commit, $(short "$local_head") — run: $src/scripts/install.sh"
       fi
     fi
     if [ -n "$(field origin)" ]; then
@@ -127,7 +127,7 @@ findings() {
   changed=$(drifted)
   if [ -n "$changed" ]; then
     n=$(printf '%s\n' "$changed" | grep -c .)
-    echo "modified: $n installed file(s) no longer match what install.sh put there (first: $(printf '%s\n' "$changed" | head -1)) — re-run install.sh to restore them"
+    echo "modified: $n installed file(s) no longer match what install.sh put there (first: $(printf '%s\n' "$changed" | head -1)) — re-run scripts/install.sh to restore them"
   fi
 }
 
@@ -142,7 +142,7 @@ cmd_check() {
 cmd_status() {
   local found
   if [ ! -f "$stamp" ]; then
-    echo "tbv: no install recorded in $dest — run install.sh from a clone"
+    echo "tbv: no install recorded in $dest — run scripts/install.sh from a clone"
     return 1
   fi
   echo "installed: $(short "$(field commit)") ($(field revision)) on $(field installed_at)$([ "$(field dirty)" = 1 ] && echo ", from a clone with uncommitted changes")"
@@ -171,24 +171,24 @@ cmd_require() {
 
 cmd_update() {
   local src before after
-  [ -f "$stamp" ] || die "no install recorded in $dest — run install.sh from a clone"
+  [ -f "$stamp" ] || die "no install recorded in $dest — run scripts/install.sh from a clone"
   src=$(field source)
   git -C "$src" rev-parse -q --verify 'HEAD^{commit}' >/dev/null 2>&1 \
-    || die "the clone this was installed from ($src) is gone or is not a git checkout — clone it again and run its install.sh"
+    || die "the clone this was installed from ($src) is gone or is not a git checkout — clone it again and run its scripts/install.sh"
   [ -z "$(git -C "$src" status --porcelain)" ] || die "$src has uncommitted changes — commit or stash them, then run this again"
   before=$(git -C "$src" rev-parse HEAD)
-  git -C "$src" pull --ff-only || die "could not fast-forward $src — pull it by hand, then run $src/install.sh"
+  git -C "$src" pull --ff-only || die "could not fast-forward $src — pull it by hand, then run $src/scripts/install.sh"
   after=$(git -C "$src" rev-parse HEAD)
   if [ "$before" = "$after" ] && [ "$after" = "$(field commit)" ] && [ -z "$(drifted)" ]; then
     echo "already up to date: $(short "$after") ($(field revision))"
     return 0
   fi
   echo "installing $(short "$after") (was $(short "$(field commit)"))"
-  "$src/install.sh"
+  "$src/scripts/install.sh"
 }
 
 cmd_pin() {
-  [ -f "$stamp" ] || die "no install recorded in $dest — run install.sh from a clone"
+  [ -f "$stamp" ] || die "no install recorded in $dest — run scripts/install.sh from a clone"
   [ "$(field revision)" != "unknown" ] || die "the install has no revision (it was not installed from a git clone)"
   echo "- harness: $(field revision) ($(short "$(field commit)"))"
 }
@@ -204,7 +204,7 @@ cmd_project_hook() {
         "hooks": [
           {
             "type": "command",
-            "command": "[ -x \"\$HOME/.tbv/scripts/harness.sh\" ] || echo 'tbv is not installed on this machine and this project (tbv/) is built with it. Tell the human before other work: git clone ${origin:-<the tbv repository>} && ./install.sh'"
+            "command": "[ -x \"\$HOME/.tbv/scripts/harness.sh\" ] || echo 'tbv is not installed on this machine and this project (tbv/) is built with it. Tell the human before other work: git clone ${origin:-<the tbv repository>} && ./scripts/install.sh'"
           }
         ]
       }
