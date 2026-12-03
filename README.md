@@ -66,7 +66,7 @@ builds. Nothing after the grill should need you unless a slice escalates.
 | features/`<id>`/ | One folder per feature, holding its `scripts/`, `skills/`, `agents/` and `tests/` |
 | assemble.sh | Gathers every feature folder into the flat layout below; install.sh and the tests use it |
 | install.sh | Assembles, copies the result to `~/.tbv`, and sets up each tool |
-| tests/ | `run.sh` runs every feature's tests, only the features you name (`tests/run.sh gate risk-gate`), or only those your change affects (`tests/run.sh --affected`); `lib.sh` holds the shared helpers; `verify.sh` runs every feature's live `verify.sh`, built on `live.sh` (a scratch install and demo project) |
+| tests/ | `run.sh` runs every feature's tests, only the features you name (`tests/run.sh gate risk-gate`), every feature but those (`tests/run.sh --except gate risk-gate`), or only those your change affects (`tests/run.sh --affected`); `lib.sh` holds the shared helpers; `verify.sh` runs every feature's live `verify.sh`, built on `live.sh` (a scratch install and demo project) |
 
 Installed layout in `~/.tbv`, assembled from the feature folders:
 
