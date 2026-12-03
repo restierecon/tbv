@@ -69,25 +69,25 @@ else
   bad "mutation passes when no mutant sits on a touched line" "exit $status: $out"
 fi
 # shellcheck disable=SC2016
-printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.mutation: cat "$GATE_MUTATION_FILES" > vault/seen.txt; echo no-mutants\n' > "$repo/vault/project.md"
+printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.mutation: cat "$GATE_MUTATION_FILES" > tbv/seen.txt; echo no-mutants\n' > "$repo/tbv/project.md"
 status=0; out=$(cd "$repo" && "$GATE" mutation 2>&1) || status=$?
-if [ "$status" -eq 0 ] && [ "$(cat "$repo/vault/seen.txt")" = "$(printf 'app.py\nsrc/mod.py')" ]; then
+if [ "$status" -eq 0 ] && [ "$(cat "$repo/tbv/seen.txt")" = "$(printf 'app.py\nsrc/mod.py')" ]; then
   ok "mutation hands its command the touched files, so the tool mutates only those"
 else
-  bad "mutation hands its command the touched files, so the tool mutates only those" "exit $status: $out / $(cat "$repo/vault/seen.txt" 2>/dev/null)"
+  bad "mutation hands its command the touched files, so the tool mutates only those" "exit $status: $out / $(cat "$repo/tbv/seen.txt" 2>/dev/null)"
 fi
-printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.mutation: exit 3\n' > "$repo/vault/project.md"
+printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.mutation: exit 3\n' > "$repo/tbv/project.md"
 status=0; out=$(cd "$repo" && "$GATE" mutation 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "^mutation FAIL (exit 3"; then ok "mutation fails when its command fails"; else bad "mutation fails when its command fails" "exit $status: $out"; fi
-printf '# Project\n## Gate\n- gate.test: false\n- gate.mutation: cat vault/mut.txt\n' > "$repo/vault/project.md"
-printf 'app.py:2 survived a\n' > "$repo/vault/mut.txt"
+printf '# Project\n## Gate\n- gate.test: false\n- gate.mutation: cat tbv/mut.txt\n' > "$repo/tbv/project.md"
+printf 'app.py:2 survived a\n' > "$repo/tbv/mut.txt"
 status=0; out=$(cd "$repo" && "$GATE" test mutation 2>&1) || status=$?
 if echo "$out" | grep -q "^mutation SKIP (test failed" && echo "$out" | grep -q "^STEPS: FAIL (test) — only test mutation, not a gate verdict"; then
   ok "mutation skips after a failed test step"
 else
   bad "mutation skips after a failed test step" "exit $status: $out"
 fi
-printf '# Project\n## Gate\n- gate.test: echo ok\n' > "$repo/vault/project.md"
+printf '# Project\n## Gate\n- gate.test: echo ok\n' > "$repo/tbv/project.md"
 out=$(cd "$repo" && "$GATE" mutation 2>&1)
 if echo "$out" | grep -q "^mutation SKIP (no gate.mutation"; then ok "mutation skips without a gate.mutation line"; else bad "mutation skips without a gate.mutation line" "$out"; fi
 mutation_gate 'app.py:2 killed a\n'

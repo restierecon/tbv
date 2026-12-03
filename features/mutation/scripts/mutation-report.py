@@ -16,7 +16,7 @@ SKIP_DIRS = {
     "venv",
     ".git",
     ".gate",
-    "vault",
+    "tbv",
     ".worktrees",
     "mutants",
 }

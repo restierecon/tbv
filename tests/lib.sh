@@ -17,7 +17,7 @@ AGENTS_MD="$ROOT/scripts/agents-md.sh"
 LOG_EVENT="$ROOT/scripts/log-event.sh"
 FIND_COMMENTS="$ROOT/scripts/find-comments.sh"
 INSTALL="$REPO/install.sh"
-VAULT_GUARD="$ROOT/scripts/vault-guard.sh"
+TBV_GUARD="$ROOT/scripts/tbv-guard.sh"
 
 pass=0
 fail=0
@@ -98,7 +98,7 @@ make_repo() {
   git -C "$d" init -q -b main
   git -C "$d" config user.email test@test
   git -C "$d" config user.name test
-  mkdir -p "$d/vault" && touch "$d/vault/log.jsonl"
+  mkdir -p "$d/tbv" && touch "$d/tbv/log.jsonl"
   echo init > "$d/file.txt"
   git -C "$d" add -A
   git -C "$d" commit -q -m "init"
@@ -127,12 +127,12 @@ guard_builder_in() {
     '{tool_name: "Agent", cwd: $cwd, tool_input: {subagent_type: "builder", prompt: $p}}' | "$GUARD" 2>/dev/null
 }
 HARD_BRIEF=$'SLICE: S021\nGOAL: x\nSCOPE: x\nACCEPTANCE: x\nVERIFY: x\nFORBIDDEN: x\nREPORT: x\nRISK: moderate\nSTANDING:\n1. Load the harden-diff skill: this slice crosses data-access, user-input.'
-UI_BRIEF=$'SLICE: S023\nGOAL: x\nSCOPE: x\nACCEPTANCE: x\nVERIFY: x\nFORBIDDEN: x\nREPORT: x\nRISK: moderate\nSTANDING:\n1. Load the frontend-ui-engineering skill and build to vault/ui/cart/contract.md.'
+UI_BRIEF=$'SLICE: S023\nGOAL: x\nSCOPE: x\nACCEPTANCE: x\nVERIFY: x\nFORBIDDEN: x\nREPORT: x\nRISK: moderate\nSTANDING:\n1. Load the frontend-ui-engineering skill and build to tbv/ui/cart/contract.md.'
 
 make_gate_repo() {
   local d
   d=$(make_repo)
-  printf '# Project\n## Gate\n%s\n' "$1" > "$d/vault/project.md"
+  printf '# Project\n## Gate\n%s\n' "$1" > "$d/tbv/project.md"
   echo "$d"
 }
 
@@ -150,8 +150,8 @@ arch_repo() {
 }
 
 crap_gate() {
-  printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.crap: cat vault/crap.txt\n%s\n' "$2" > "$repo/vault/project.md"
-  printf '%b' "$1" > "$repo/vault/crap.txt"
+  printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.crap: cat tbv/crap.txt\n%s\n' "$2" > "$repo/tbv/project.md"
+  printf '%b' "$1" > "$repo/tbv/crap.txt"
   status=0
   if [ "${3:-crap}" = all ]; then
     out=$(cd "$repo" && "$GATE" 2>&1) || status=$?
@@ -161,8 +161,8 @@ crap_gate() {
 }
 
 mutation_gate() {
-  printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.mutation: cat vault/mut.txt\n%s\n' "$2" > "$repo/vault/project.md"
-  printf '%b' "$1" > "$repo/vault/mut.txt"
+  printf '# Project\n## Gate\n- gate.test: echo ok\n- gate.mutation: cat tbv/mut.txt\n%s\n' "$2" > "$repo/tbv/project.md"
+  printf '%b' "$1" > "$repo/tbv/mut.txt"
   status=0
   if [ "${3:-mutation}" = all ]; then
     out=$(cd "$repo" && "$GATE" 2>&1) || status=$?
@@ -210,15 +210,15 @@ vg() {
   local repo="$1" event="$2" agent="$3" tool="${4:-Bash}" cmd="${5:-true}"
   jq -n --arg cwd "$repo" --arg e "$event" --arg a "$agent" --arg t "$tool" --arg c "$cmd" \
     '{hook_event_name: $e, cwd: $cwd, tool_name: $t, tool_input: {command: $c}}
-     + (if $a == "" then {} else {agent_id: "agent-1", agent_type: $a} end)' | "$VAULT_GUARD" 2>&1
+     + (if $a == "" then {} else {agent_id: "agent-1", agent_type: $a} end)' | "$TBV_GUARD" 2>&1
 }
-make_vault_repo() {
+make_tbv_repo() {
   local d
   d=$(make_repo)
-  mkdir -p "$d/vault"
-  echo '{"slices":[{"id":"S001","status":"building"}]}' > "$d/vault/task-tree.json"
-  git -C "$d" add -A && git -C "$d" commit -q -m vault
-  (cd "$d" && "$VAULT_GUARD" --snapshot </dev/null)
+  mkdir -p "$d/tbv"
+  echo '{"slices":[{"id":"S001","status":"building"}]}' > "$d/tbv/task-tree.json"
+  git -C "$d" add -A && git -C "$d" commit -q -m tbv
+  (cd "$d" && "$TBV_GUARD" --snapshot </dev/null)
   echo "$d"
 }
 
@@ -246,8 +246,8 @@ make_risk_repo() {
   d=$(make_repo)
   mkdir -p "$d/src"
   echo base > "$d/src/app.txt"
-  printf '# P\n## Gate\n- gate.test: true\n' > "$d/vault/project.md"
-  jq -n --argjson s "$1" '{slices: $s}' > "$d/vault/task-tree.json"
+  printf '# P\n## Gate\n- gate.test: true\n' > "$d/tbv/project.md"
+  jq -n --argjson s "$1" '{slices: $s}' > "$d/tbv/task-tree.json"
   git -C "$d" add -A && git -C "$d" commit -q -m "plan"
   echo "$d"
 }
@@ -257,7 +257,7 @@ slice_change() {
   git -C "$1" add "${4:-src/app.txt}" && git -C "$1" commit -q -m "work on $2"
   git -C "$1" checkout -q main
 }
-pid_of() { git -C "$1" diff "main...slice/$2" -- . ':(exclude)vault' | git patch-id --stable | cut -d' ' -f1; }
+pid_of() { git -C "$1" diff "main...slice/$2" -- . ':(exclude)tbv' | git patch-id --stable | cut -d' ' -f1; }
 rg() { (cd "$1" && shift && "$RISK_GATE" "$@" 2>&1); }
 seed_receipt() { mkdir -p "$1/.git/tbv/gate" && echo "${3:-PASS} $(git -C "$1" rev-parse HEAD)" > "$1/.git/tbv/gate/$2"; }
 lg() {
@@ -288,7 +288,7 @@ spawn_in() {
 }
 brief() { printf 'SLICE: %s\nGOAL: x\nSCOPE: x\nACCEPTANCE: x\nVERIFY: x\nFORBIDDEN: x\nREPORT: x\nRISK: %s — scope src/*\nSTANDING:\n1. Load the harden-diff skill: this slice crosses auth.\n' "$1" "$2"; }
 
-same_second() { jq -cn --arg v "$1" --arg p "$P1" --arg t "$2" '{ts: $t, slice: "S001", event: "gate", verdict: $v, patch_id: $p}' >> "$repo/vault/log.jsonl"; }
+same_second() { jq -cn --arg v "$1" --arg p "$P1" --arg t "$2" '{ts: $t, slice: "S001", event: "gate", verdict: $v, patch_id: $p}' >> "$repo/tbv/log.jsonl"; }
 
 pty_run() {
   python3 -c '
@@ -331,7 +331,7 @@ plan_slice() {
 
 CONTRACT="$ROOT/scripts/contract.sh"
 add_slice() {
-  jq --argjson s "$2" '.slices += [$s]' "$1/vault/task-tree.json" > "$1/t.json" && mv "$1/t.json" "$1/vault/task-tree.json"
+  jq --argjson s "$2" '.slices += [$s]' "$1/tbv/task-tree.json" > "$1/t.json" && mv "$1/t.json" "$1/tbv/task-tree.json"
   rg "$1" assess "$(jq -r .id <<<"$2")" >/dev/null
 }
 
@@ -350,7 +350,7 @@ REVIEWER="$ROOT/agents/reviewer.md"
 patch_input() { jq -n --arg p "$1" '{input: ("*** Begin Patch\n*** Update File: " + $p + "\n@@\n-a\n+b\n*** End Patch")}'; }
 vs_edit() {
   jq -n --arg cwd "$repo" --arg e "$1" '{hook_event_name: $e, cwd: $cwd, tool_name: "multi_replace_string_in_file",
-    tool_input: {replacements: [{filePath: "src/a.ts"}, {filePath: "vault/task-tree.json"}]}}' | "$VAULT_GUARD" 2>&1
+    tool_input: {replacements: [{filePath: "src/a.ts"}, {filePath: "tbv/task-tree.json"}]}}' | "$TBV_GUARD" 2>&1
 }
 
 cursor_tool() {

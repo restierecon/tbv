@@ -33,14 +33,14 @@ if [ -n "$cwd" ] && [ -d "$cwd" ]; then cd "$cwd" || exit 0; fi
 
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || exit 0
 main_root=$(dirname "$common")
-[ -d "$main_root/vault" ] || exit 0
+[ -d "$main_root/tbv" ] || exit 0
 
-state="$common/skeletoncrew-vault-guard"
+state="$common/tbv-guard-state"
 busy="$state/director-busy"
 mkdir -p "$state" || exit 0
 
-protected=(vault/task-tree.json vault/log.jsonl)
-human=(vault/risk-policy.json)
+protected=(tbv/task-tree.json tbv/log.jsonl)
+human=(tbv/risk-policy.json)
 ledger=()
 case "$common" in
   "$main_root"/*) ledger=("${common#"$main_root"/}/tbv/approvals.jsonl"); human+=("${ledger[@]}") ;;
@@ -108,7 +108,7 @@ snapshot_between_calls() {
     esac
   done
   [ ${#restored[@]} -eq 0 ] && return 0
-  echo "RESTORED: ${restored[*]} — the approvals ledger changed between tool calls without tbv approve (a background job?). Only tbv approve, run by a human in their own terminal, may add to it. If a human edited it by hand, they run ~/.tbv/scripts/vault-guard.sh --human-snapshot in their own terminal." >&2
+  echo "RESTORED: ${restored[*]} — the approvals ledger changed between tool calls without tbv approve (a background job?). Only tbv approve, run by a human in their own terminal, may add to it. If a human edited it by hand, they run ~/.tbv/scripts/tbv-guard.sh --human-snapshot in their own terminal." >&2
   return 1
 }
 
@@ -125,12 +125,12 @@ restore_human() {
   return 1
 }
 
-director_may_touch_vault() {
+director_may_touch_tbv() {
   case "$tool" in
     Bash|Shell|runTerminalCommand|run_in_terminal|send_to_terminal|create_and_run_task)
-      echo "$cmd" | grep -qiE 'vault|task-tree|log\.jsonl|log-event|(^|[^[:alnum:]_-])git[[:space:]]' ;;
+      echo "$cmd" | grep -qiE '(^|[^[:alnum:]_.-])tbv(/|$|[[:space:]]*[;&|)])|task-tree|log\.jsonl|log-event|(^|[^[:alnum:]_-])git[[:space:]]' ;;
     *)
-      [ -n "$file_path" ] && echo "$file_path" | grep -qi 'vault' ;;
+      [ -n "$file_path" ] && echo "$file_path" | grep -qiE '(^|[/\\])tbv([/\\]|$)' ;;
   esac
 }
 
@@ -154,7 +154,7 @@ if [ -z "$agent_id" ]; then
     PreToolUse)
       pre_status=0
       snapshot_between_calls || pre_status=2
-      director_may_touch_vault && touch "$busy"
+      director_may_touch_tbv && touch "$busy"
       exit "$pre_status" ;;
     PostToolUse|PostToolUseFailure)
       human_status=0
@@ -170,7 +170,7 @@ if [ -z "$agent_id" ]; then
         if changed "$f"; then drifted+=("$f"); snapshot "$f"; fi
       done
       if [ ${#drifted[@]} -gt 0 ]; then
-        echo "VAULT CHANGED during a call that shouldn't touch it: ${drifted[*]}. If you didn't do this, a subagent did — check 'git diff -- ${drifted[*]}' before trusting it." >&2
+        echo "TBV CHANGED during a call that shouldn't touch it: ${drifted[*]}. If you didn't do this, a subagent did — check 'git diff -- ${drifted[*]}' before trusting it." >&2
         exit 2
       fi
       exit "$human_status" ;;

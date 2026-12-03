@@ -43,14 +43,14 @@ Run checks only through gate.sh, never the raw test command. Mid-loop, run only 
 tests you are working on: `gate.sh test -- <test files or ids>`. Before you commit,
 run `gate.sh test --affected`: the tests of every feature your change touches, and of
 the features that use them, from FEATURES.md. Both need `gate.test.focus` in
-vault/project.md; without it use `gate.sh test` and list the missing line under FLAG
+tbv/project.md; without it use `gate.sh test` and list the missing line under FLAG
 CANDIDATES. The whole suite runs in the full gate (no args) before you report, not on
 every loop, so a regression in a feature the map doesn't link still fails the slice. gate.sh prints a one-line verdict and a short
 failure excerpt, with the full log in .gate/<step>.log if you need more. Read that log
 with a line range, not whole.
 
 ## Rules
-- Follow existing project patterns — check vault/decisions/ and neighboring code before inventing
+- Follow existing project patterns — check tbv/decisions/ and neighboring code before inventing
 - Put new code in its feature's folder and keep FEATURES.md true in the same diff: a
   file you add, move or delete updates the slice's `feature` entry (the gate's
   `features` step fails a new file no feature covers)
@@ -107,14 +107,14 @@ with a line range, not whole.
   build it once per run and reset cheaply per test (rollback, truncate, fresh tmp dir);
   no shared mutable state, fixed ports or fixed paths, so the runner can go parallel
 - Touching files outside the slice. Nearby improvements: note them in your report
-  for vault/flags/, never make them.
+  for tbv/flags/, never make them.
 
 ## Termination (never loop)
 Stop and report FAILED if: 3 test runs fail on the same root cause, or you have
 examined 20+ files without progress, or the criteria appear contradictory.
 Stop and report SCOPE-EXPANSION the moment gate.sh's `scope` step fails or the work
 needs a file outside the approved scope. Never revert needed work to make `scope` pass,
-and never touch vault/ to widen it.
+and never touch tbv/ to widen it.
 Stop and report CONTRACT-DISPUTE the moment gate.sh's `contract` step fails on a
 changed test, and SCOPE-EXPANSION when it fails on the budget. Never weaken a locked
 test to go green, and never squeeze code to fit the budget.

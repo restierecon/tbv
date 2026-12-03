@@ -20,12 +20,12 @@ done
 
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "not inside a git repo"
 root=$(dirname "$common")
-tree="$root/vault/task-tree.json"
+tree="$root/tbv/task-tree.json"
 base="${GATE_BASE:-main}"
 branch="slice/$id"
 g() { git -C "$root" "$@"; }
 
-[ -f "$tree" ] || die "no vault/task-tree.json — run /init-codebase"
+[ -f "$tree" ] || die "no tbv/task-tree.json — run /init-codebase"
 g rev-parse -q --verify "$branch^{commit}" >/dev/null || die "no $branch branch"
 g rev-parse -q --verify "refs/tags/$id-done" >/dev/null && die "tag $id-done already exists — $id has landed before"
 [ -z "$(g status --porcelain --untracked-files=no)" ] || die "the main checkout has uncommitted changes — commit or stash them first"
@@ -66,15 +66,15 @@ g commit -q -m "$message" || { g reset -q --merge; die "the squash commit failed
 merged=$(g rev-parse --short HEAD)
 g tag "$id-done" HEAD || die "landed at $merged but could not tag it $id-done"
 
-next=$(mktemp "$tree.XXXXXX") || die "landed at $merged but could not write vault/task-tree.json"
+next=$(mktemp "$tree.XXXXXX") || die "landed at $merged but could not write tbv/task-tree.json"
 if jq --arg id "$id" '(.slices[] | select(.id == $id)) |= (.gates.risk = "PASS" | .status = "done")' "$tree" > "$next"; then
   cat "$next" > "$tree"
 fi
 rm -f "$next"
 (cd "$root" && "$here/log-event.sh" "$id" merge "done" --sha "$merged" ${patch:+--patch-id "$patch"} --signal "${controls:-no CONTROLS line}") \
   || die "landed at $merged but log-event.sh refused the merge entry"
-if ! { g add -- vault/task-tree.json vault/log.jsonl && g commit -q -m "chore(vault): land $id" -- vault/task-tree.json vault/log.jsonl; }; then
-  die "landed at $merged but the bookkeeping commit failed — commit vault/task-tree.json and vault/log.jsonl"
+if ! { g add -- tbv/task-tree.json tbv/log.jsonl && g commit -q -m "chore(tbv): land $id" -- tbv/task-tree.json tbv/log.jsonl; }; then
+  die "landed at $merged but the bookkeeping commit failed — commit tbv/task-tree.json and tbv/log.jsonl"
 fi
 
 cleanup="branch deleted"
@@ -87,4 +87,4 @@ fi
 
 echo "LANDED: $id at $merged · tag $id-done · $cleanup"
 echo "CONTROLS: ${controls:-none reported}"
-echo "NEXT: harvest $id (harvest skill) — append its story to vault/stories.md and prune it from task-tree.json"
+echo "NEXT: harvest $id (harvest skill) — append its story to tbv/stories.md and prune it from task-tree.json"

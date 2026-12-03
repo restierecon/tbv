@@ -133,7 +133,7 @@ Artifact ids are stable. An unambiguous prefix also works. Results over
 
 ```
 tbv run [--timeout S] [--shell|--pwsh] -- <command …>   (or just: tbv git status)
-tbv test | build | lint [args]     the project's gate.<step> from vault/project.md, else package.json
+tbv test | build | lint [args]     the project's gate.<step> from tbv/project.md, else package.json
 tbv search <query> [paths]         rg, else git grep, else grep
 tbv ingest --command "<cmd>" --stdout <file|-> [--stderr f] [--exit N]   compress existing output
 tbv context --task "fix Session.refresh()" [--symbol X] [--file F]       ranked context pack

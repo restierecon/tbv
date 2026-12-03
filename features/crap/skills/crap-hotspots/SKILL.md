@@ -17,7 +17,7 @@ If your tool didn't load this skill, read this file from
 `~/.tbv/skills/crap-hotspots/SKILL.md`; everything it asks for is gate.sh and files.
 
 ## 1. Measure — in a subagent, so the full score list stays out of your context
-Needs `gate.crap` in vault/project.md (contract: README → CRAP). Have a subagent that
+Needs `gate.crap` in tbv/project.md (contract: README → CRAP). Have a subagent that
 can run commands run `~/.tbv/scripts/gate.sh test crap` once, so the scores rest on
 fresh coverage, then rank every line of `.gate/crap.log` (the full output of
 `gate.crap`, not just touched functions). It returns ≤ 20 lines: the 10 highest

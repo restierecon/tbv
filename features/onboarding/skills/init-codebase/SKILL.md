@@ -1,21 +1,21 @@
 ---
 name: init-codebase
-description: Initialize this project for the autonomous engineering workflow (vault, project config, git discipline). Use when setting up a new project for the Autonomous Engineering Protocol, or when asked to run /init-codebase.
+description: Initialize this project for the autonomous engineering workflow (tbv/ folder, project config, git discipline). Use when setting up a new project for the Autonomous Engineering Protocol, or when asked to run /init-codebase.
 ---
 
 Initialize this project for the autonomous workflow. Do all of the following.
-Re-running on an existing vault upgrades it: never overwrite an existing file, create
+Re-running on an existing tbv/ folder upgrades it: never overwrite an existing file, create
 only what is missing, and always run step 6 and the configure-gates skill (step 11).
 
 1. Verify this is a git repo (`git rev-parse`); if not, `git init`.
 2. Verify `.env` and `.env.*` are in .gitignore — add them if missing. Never proceed
    without this. Also verify `.worktrees/` (parallel-slice git worktrees), `.gate/`
-   (gate.sh logs) and `vault/plan-draft.json` (the planner's scratch output,
+   (gate.sh logs) and `tbv/plan-draft.json` (the planner's scratch output,
    never source of truth) are gitignored — add them if missing.
-3. Create directories: vault/decisions, vault/findings, vault/flags
-4. Create vault/task-tree.json:
+3. Create directories: tbv/decisions, tbv/findings, tbv/flags
+4. Create tbv/task-tree.json:
    {"project": "", "autonomy_note": "dial lives in project.md", "slices_since_arch_review": 0, "slices": []}
-5. Create vault/log.jsonl (empty file) and vault/stories.md containing only the
+5. Create tbv/log.jsonl (empty file) and tbv/stories.md containing only the
    header "# Shipped Stories" plus the line "One entry per merged slice, newest last.
    task-tree.json holds live work only." — every merged slice is harvested here and
    then pruned from task-tree.json. If FEATURES.md is missing at the repo root, create
@@ -23,20 +23,20 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
    feature to its code, tests and docs, and a `## project - Project setup` entry whose
    `code:` names every top-level file and folder already tracked. Step 12 drafts an
    existing codebase's real features.
-6. Migration — drop the retired memory layer. If vault/memory or vault/handoffs exists:
+6. Migration — drop the retired memory layer. If tbv/memory or tbv/handoffs exists:
    require a clean working tree (`git status --porcelain` empty; otherwise stop and ask
    me to commit first), then `git rm -r` whichever of the two exist and commit that
-   alone: `git commit -m "chore(vault): drop memory layer"`. Git history keeps them;
+   alone: `git commit -m "chore(tbv): drop memory layer"`. Git history keeps them;
    never delete them any other way. Resume state is git + task-tree.json from here on.
-7. Create vault/standing-orders.md: header "# Standing Orders", the line "Numbered;
+7. Create tbv/standing-orders.md: header "# Standing Orders", the line "Numbered;
    pasted verbatim into every tester/builder/reviewer/auditor brief (STANDING). Append, never
    renumber.", then these starting orders:
    1. Work only inside the assigned branch or worktree; never touch main directly.
-   2. Never edit vault/task-tree.json or vault/log.jsonl; return verdicts as text.
+   2. Never edit tbv/task-tree.json or tbv/log.jsonl; return verdicts as text.
    3. Run checks only through ~/.tbv/scripts/gate.sh and report the SHA it ran on.
    4. No new dependency without a one-line justification in the report.
    5. Nearby improvements go in the report as flag candidates, never in the diff.
-8. Create vault/project.md by asking me (one round of questions max) for:
+8. Create tbv/project.md by asking me (one round of questions max) for:
    - Project name and one-line purpose
    - Stack (suggest from what you see in the repo if it's not empty)
    - Every ASK line from `python3 ~/.tbv/scripts/detect-gates.py` (read-only; run
@@ -98,7 +98,7 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
     Cursor and GitHub Copilot read (Claude Code reads its own copy, ~/.claude/CLAUDE.md).
     It only manages its own marked block, so an existing AGENTS.md keeps its content, and
     the session-start hook keeps the block current after upgrades.
-11. Commit: `git add -A && git commit -m "chore: init autonomous workflow vault"`.
+11. Commit: `git add -A && git commit -m "chore: init autonomous workflow"`.
     Then run the configure-gates skill (~/.tbv/skills/configure-gates/SKILL.md): it
     writes every gate line the repo supports, proves each one on main, and turns the
     rest into one SLICE card for /grill and one TOOL card for me.
@@ -118,15 +118,15 @@ only what is missing, and always run step 6 and the configure-gates skill (step 
     to what no feature owns. A grouping the code doesn't settle is an `[ASK USER]`
     question. Move no files: a scattered feature is a refactor slice for later.
     Show me `.gate/graph.html`. Offer once to record any boundary I name as a rule in
-    vault/architecture.json (the gate's `arch` step skips until that file exists on main).
+    tbv/architecture.json (the gate's `arch` step skips until that file exists on main).
     With `gate.crap` set: run the crap-hotspots skill
     (~/.tbv/skills/crap-hotspots/SKILL.md) once for a baseline card in
-    vault/flags/pending-review.md, then commit it. Same with `gate.mutation` set: the
+    tbv/flags/pending-review.md, then commit it. Same with `gate.mutation` set: the
     mutation-survivors skill (~/.tbv/skills/mutation-survivors/SKILL.md).
 13. Optional, offer once: "Run /create-verification-skill to generate
     .claude/skills/verify-<project>/ so the reviewer can drive the real app?" Run it only
     on a yes (needs a runnable app — skip for an empty repo); never re-ask in later sessions.
-14. Confirm to me: vault ready, autonomy dial at `supervised`, risk gate on with the
-    default thresholds (to change them, I create vault/risk-policy.json myself — the
+14. Confirm to me: tbv/ ready, autonomy dial at `supervised`, risk gate on with the
+    default thresholds (to change them, I create tbv/risk-policy.json myself — the
     risk-gate skill shows the shape; agents can't write it), and suggest running
     /grill on the first feature before any decomposition.

@@ -77,7 +77,7 @@
     {
       "id": "harvest",
       "label": "Harvest",
-      "description": "Append the slice's story to vault/stories.md and prune it from the task tree.",
+      "description": "Append the slice's story to tbv/stories.md and prune it from the task tree.",
       "uses": ["skill:harvest"],
       "next": ["review-cycle", {"to": "dispatch", "label": "next slice"}]
     },

@@ -13,10 +13,10 @@ HOME="$LIVE_HOME" TBV_TOOLS=claude,copilot,cursor TBV_OFFLINE=1 "$REPO/install.s
 git -C "$DEMO" init -q -b main
 git -C "$DEMO" config user.email live@example.com
 git -C "$DEMO" config user.name live
-mkdir -p "$DEMO/vault"
-printf '%s\n' '# Demo' '## Gate' '- gate.test: echo ok' '- gate.test.focus: printf "<%s>" {}' > "$DEMO/vault/project.md"
-echo '{"slices": []}' > "$DEMO/vault/task-tree.json"
-touch "$DEMO/vault/log.jsonl"
+mkdir -p "$DEMO/tbv"
+printf '%s\n' '# Demo' '## Gate' '- gate.test: echo ok' '- gate.test.focus: printf "<%s>" {}' > "$DEMO/tbv/project.md"
+echo '{"slices": []}' > "$DEMO/tbv/task-tree.json"
+touch "$DEMO/tbv/log.jsonl"
 echo demo > "$DEMO/demo.txt"
 git -C "$DEMO" add -A
 git -C "$DEMO" commit -q -m init

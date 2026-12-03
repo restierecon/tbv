@@ -19,12 +19,12 @@ firewall_excerpt() {
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "gate.sh: not inside a git repo" >&2; exit 1; }
 
-project="$top/vault/project.md"
+project="$top/tbv/project.md"
 if [ ! -f "$project" ]; then
   common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-  [ -n "$common" ] && project="$(dirname "$common")/vault/project.md"
+  [ -n "$common" ] && project="$(dirname "$common")/tbv/project.md"
 fi
-[ -f "$project" ] || { echo "gate.sh: no vault/project.md — run /init-codebase and add gate.* commands" >&2; exit 1; }
+[ -f "$project" ] || { echo "gate.sh: no tbv/project.md — run /init-codebase and add gate.* commands" >&2; exit 1; }
 
 setting() {
   local value
@@ -56,7 +56,7 @@ if [ "$focused" -eq 1 ]; then
   [ "${steps[*]}" = "test" ] || { echo "gate.sh: test targets go with the test step alone: gate.sh test -- <targets>" >&2; exit 1; }
   [ ${#targets[@]} -gt 0 ] || { echo "gate.sh: no test targets after --" >&2; exit 1; }
   focus=$(setting 'test\.focus')
-  [ -n "$focus" ] || { echo "gate.sh: no gate.test.focus in vault/project.md — add one (e.g. - gate.test.focus: pytest -q {}), or run gate.sh test for the full suite" >&2; exit 1; }
+  [ -n "$focus" ] || { echo "gate.sh: no gate.test.focus in tbv/project.md — add one (e.g. - gate.test.focus: pytest -q {}), or run gate.sh test for the full suite" >&2; exit 1; }
 fi
 if [ ${#steps[@]} -eq 0 ]; then
   full=1
@@ -103,9 +103,9 @@ case "$worker_mb$worker_max${GATE_WORKERS:-}" in
 esac
 
 dirty=""
-[ "$focused" -eq 0 ] && dirty=$(git -C "$top" status --porcelain -- . ':(exclude)vault' ':(exclude).gate')
+[ "$focused" -eq 0 ] && dirty=$(git -C "$top" status --porcelain -- . ':(exclude)tbv' ':(exclude).gate')
 if [ -n "$dirty" ] && [ "${GATE_ALLOW_DIRTY:-}" != "1" ]; then
-  echo "GATE: FAIL (uncommitted changes outside vault/ — commit first so the result describes a SHA):" >&2
+  echo "GATE: FAIL (uncommitted changes outside tbv/ — commit first so the result describes a SHA):" >&2
   echo "$dirty" | head -"$EXCERPT_LINES" | while IFS= read -r line; do echo "  $line" >&2; done
   exit 1
 fi
@@ -113,7 +113,7 @@ fi
 common_root=$(dirname "$(git -C "$top" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)")
 base="${GATE_BASE:-main}"
 if [ "$focused" -eq 0 ] && [ "$common_root" != "$top" ] && git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
-  touched=$(git -C "$top" diff --name-only "$base...HEAD" -- vault/task-tree.json vault/log.jsonl vault/risk-policy.json)
+  touched=$(git -C "$top" diff --name-only "$base...HEAD" -- tbv/task-tree.json tbv/log.jsonl tbv/risk-policy.json)
   if [ -n "$touched" ]; then
     echo "GATE: FAIL (this worktree's branch changes Director-only files or the human-only risk policy, which a squash-merge would carry into main):" >&2
     echo "$touched" | while IFS= read -r line; do echo "  $line" >&2; done
@@ -337,7 +337,7 @@ run_step() {
 }
 
 added_markers() {
-  git -C "$top" diff -U0 "$1...HEAD" -- . ':(exclude)vault' | awk '
+  git -C "$top" diff -U0 "$1...HEAD" -- . ':(exclude)tbv' | awk '
     /^\+\+\+ /  { f = substr($0, 7); next }
     /^@@/        { match($0, /\+[0-9]+/); n = substr($0, RSTART + 1, RLENGTH - 1); next }
     /^\+/        { t = substr($0, 2)
@@ -346,7 +346,7 @@ added_markers() {
 }
 
 added_lines() {
-  git -C "$top" diff -U0 "$1...HEAD" -- . ':(exclude)vault' | awk '
+  git -C "$top" diff -U0 "$1...HEAD" -- . ':(exclude)tbv' | awk '
     /^\+\+\+ / { f = substr($0, 7); next }
     /^@@/       { match($0, /\+[0-9]+/); n = substr($0, RSTART + 1, RLENGTH - 1); next }
     /^\+/       { print f ":" n; n++ }'
@@ -416,9 +416,9 @@ skip_marker='(^|[^A-Za-z0-9_.])(it|test|describe|context|suite)\.(skip|only|todo
 
 weakened_tests() {
   {
-    git -C "$top" diff -M --diff-filter=D --name-only "$1...HEAD" -- . ':(exclude)vault' \
+    git -C "$top" diff -M --diff-filter=D --name-only "$1...HEAD" -- . ':(exclude)tbv' \
       | grep -E "$test_path" | sed 's/$/: deleted/'
-    git -C "$top" diff -U0 "$1...HEAD" -- . ':(exclude)vault' | SKIP_MARKER="$skip_marker" awk '
+    git -C "$top" diff -U0 "$1...HEAD" -- . ':(exclude)tbv' | SKIP_MARKER="$skip_marker" awk '
       BEGIN       { re = ENVIRON["SKIP_MARKER"] }
       /^\+\+\+ / { f = substr($0, 7); next }
       /^@@/       { match($0, /\+[0-9]+/); n = substr($0, RSTART + 1, RLENGTH - 1); next }
@@ -517,13 +517,13 @@ for step in "${steps[@]}"; do
       skip arch "no $base branch to diff against; set GATE_BASE"
       continue
     fi
-    if ! git -C "$top" cat-file -e "$base:vault/architecture.json" 2>/dev/null; then
-      skip arch "no vault/architecture.json on $base"
+    if ! git -C "$top" cat-file -e "$base:tbv/architecture.json" 2>/dev/null; then
+      skip arch "no tbv/architecture.json on $base"
       continue
     fi
     py=python3
     command -v "$py" >/dev/null 2>&1 && "$py" -c pass >/dev/null 2>&1 || py=python
-    git -C "$top" show "$base:vault/architecture.json" > "$logdir/architecture.json"
+    git -C "$top" show "$base:tbv/architecture.json" > "$logdir/architecture.json"
     result=$("$py" "$(dirname "$0")/codebase-graph.py" check --rules "$logdir/architecture.json" --base "$base" 2>&1)
     status=$?
     if [ "$status" -eq 0 ]; then
@@ -556,7 +556,7 @@ for step in "${steps[@]}"; do
   if [ "$step" = "crap" ]; then
     cmd=$(setting crap)
     if [ -z "$cmd" ]; then
-      skip crap "no gate.crap in vault/project.md"
+      skip crap "no gate.crap in tbv/project.md"
       continue
     fi
     if [ "$cmd" = "none" ]; then
@@ -604,7 +604,7 @@ for step in "${steps[@]}"; do
   if [ "$step" = "mutation" ]; then
     cmd=$(setting mutation)
     if [ -z "$cmd" ]; then
-      skip mutation "no gate.mutation in vault/project.md"
+      skip mutation "no gate.mutation in tbv/project.md"
       continue
     fi
     if [ "$cmd" = "none" ]; then
@@ -664,10 +664,10 @@ for step in "${steps[@]}"; do
   if [ -z "$cmd" ]; then
     if [ "$step" = "test" ]; then
       failed+=("test")
-      echo "test FAIL (no gate.test in vault/project.md — add the test command, or gate.test: none for a project with no tests)"
+      echo "test FAIL (no gate.test in tbv/project.md — add the test command, or gate.test: none for a project with no tests)"
       continue
     fi
-    skip "$step" "no gate.$step in vault/project.md"
+    skip "$step" "no gate.$step in tbv/project.md"
     continue
   fi
   log="$logdir/$step.log"
@@ -698,7 +698,7 @@ fi
 sha=$(git -C "$top" rev-parse --short HEAD 2>/dev/null)
 patch_id=""
 if git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null; then
-  patch_id=$(git -C "$top" diff "$base...HEAD" -- . ':(exclude)vault' | git patch-id --stable | cut -d' ' -f1)
+  patch_id=$(git -C "$top" diff "$base...HEAD" -- . ':(exclude)tbv' | git patch-id --stable | cut -d' ' -f1)
 fi
 at="sha=$sha patch_id=${patch_id:-none}"
 [ ${#skipped[@]} -gt 0 ] && at="$at skipped=$(IFS=,; echo "${skipped[*]}")"

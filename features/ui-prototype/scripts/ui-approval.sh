@@ -3,7 +3,7 @@
 [ -f "$(dirname "$0")/jq-text.sh" ] && . "$(dirname "$0")/jq-text.sh"
 
 usage() {
-  echo "usage: ui-approval.sh <hash|check> vault/ui/<feature-slug>/contract.md" >&2
+  echo "usage: ui-approval.sh <hash|check> tbv/ui/<feature-slug>/contract.md" >&2
   exit 2
 }
 die() { echo "ui-approval: $1" >&2; exit 2; }
@@ -12,8 +12,8 @@ die() { echo "ui-approval: $1" >&2; exit 2; }
 mode="$1" contract="$2"
 case "$mode" in hash|check) ;; *) usage ;; esac
 command -v jq >/dev/null 2>&1 || die "jq is required. Failing closed."
-printf '%s\n' "$contract" | grep -qE '^vault/ui/[^/]+/contract\.md$' \
-  || die "contract path must be vault/ui/<feature-slug>/contract.md (got: $contract)"
+printf '%s\n' "$contract" | grep -qE '^tbv/ui/[^/]+/contract\.md$' \
+  || die "contract path must be tbv/ui/<feature-slug>/contract.md (got: $contract)"
 
 common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || die "not inside a git repo"
 root=$(dirname "$common")

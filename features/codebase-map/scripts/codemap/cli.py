@@ -163,7 +163,7 @@ def run_impact(args, rev):
     base = take(args, "--base")
     if bool(base) == bool(args):
         usage()
-    changed = args or [p for p in git("diff", "--name-only", "%s...%s" % (base, rev)).splitlines() if not p.startswith("vault/")]
+    changed = args or [p for p in git("diff", "--name-only", "%s...%s" % (base, rev)).splitlines() if not p.startswith("tbv/")]
     if not changed:
         print("CHANGE IMPACT: no files changed against %s" % base)
         return 0

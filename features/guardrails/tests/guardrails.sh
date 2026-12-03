@@ -53,7 +53,7 @@ expect_block "guard blocks a force push sent as Copilot's run_in_terminal" \
 expect_block "guard blocks a force push sent as Copilot's runTerminalCommand" \
   copilot_call runTerminalCommand '{"command":"git push -f"}'
 expect_block "guard blocks a subagent's task-tree write sent as Copilot's create_file with camelCase filePath" \
-  copilot_call create_file '{"filePath":"vault/task-tree.json"}' '{"agent_id":"a1","agent_type":"builder"}'
+  copilot_call create_file '{"filePath":"tbv/task-tree.json"}' '{"agent_id":"a1","agent_type":"builder"}'
 expect_allow "guard allows a safe command sent as Copilot's run_in_terminal" \
   copilot_call run_in_terminal '{"command":"ls"}'
 
@@ -70,16 +70,16 @@ echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' \
 if [ "$status" -eq 2 ]; then ok "still blocks when ~/.tbv/bin exists but holds no jq"; else bad "still blocks when ~/.tbv/bin exists but holds no jq" "exit $status, expected 2"; fi
 rm -rf "$fakebin"
 
-echo "== guard.sh — vault integrity (gate files are Director-only) =="
-expect_block "subagent cannot Write task-tree.json"      guard_file Write 'vault/task-tree.json' builder
-expect_block "subagent cannot Edit task-tree.json"       guard_file Edit 'vault/task-tree.json' builder
-expect_block "planner cannot write task-tree.json"       guard_file Write 'vault/task-tree.json' planner
-expect_allow "Director may Write task-tree.json"         guard_file Write 'vault/task-tree.json'
+echo "== guard.sh — tbv/ integrity (gate files are Director-only) =="
+expect_block "subagent cannot Write task-tree.json"      guard_file Write 'tbv/task-tree.json' builder
+expect_block "subagent cannot Edit task-tree.json"       guard_file Edit 'tbv/task-tree.json' builder
+expect_block "planner cannot write task-tree.json"       guard_file Write 'tbv/task-tree.json' planner
+expect_allow "Director may Write task-tree.json"         guard_file Write 'tbv/task-tree.json'
 expect_allow "subagent may write ordinary files"         guard_file Write 'src/app.py' builder
-expect_block "subagent cannot redirect into task-tree"   guard_bash 'echo "{}" > vault/task-tree.json' builder
-expect_block "subagent cannot tee into task-tree"        guard_bash 'cat notes | tee vault/task-tree.json' builder
-expect_allow "subagent may read task-tree.json"          guard_bash 'cat vault/task-tree.json' builder
-expect_allow "Director may redirect into task-tree"      guard_bash 'echo "{}" > vault/task-tree.json'
+expect_block "subagent cannot redirect into task-tree"   guard_bash 'echo "{}" > tbv/task-tree.json' builder
+expect_block "subagent cannot tee into task-tree"        guard_bash 'cat notes | tee tbv/task-tree.json' builder
+expect_allow "subagent may read task-tree.json"          guard_bash 'cat tbv/task-tree.json' builder
+expect_allow "Director may redirect into task-tree"      guard_bash 'echo "{}" > tbv/task-tree.json'
 
 echo "== guard.sh — brief contract (builder/reviewer/auditor spawns) =="
 expect_allow "full brief spawns builder"            guard_agent Agent builder "$FULL_BRIEF"
@@ -117,18 +117,18 @@ expect_allow "tabs_create without url allowed"            guard_nav tabs_create_
 expect_block "navigate without url blocked"               guard_nav navigate
 cursor_nav=$(jq -n '{tool_name: "mcp__claude-in-chrome__navigate", tool_input: {url: "https://github.com"}}' | "$GUARD" 2>/dev/null)
 if [ -z "$cursor_nav" ]; then ok "navigate block prints no Cursor JSON outside Cursor"; else bad "navigate block prints no Cursor JSON outside Cursor" "$cursor_nav"; fi
-expect_block "subagent cannot Write log.jsonl"           guard_file Write 'vault/log.jsonl' reviewer
-expect_block "subagent cannot append to log.jsonl"       guard_bash 'echo "{}" >> vault/log.jsonl' builder
+expect_block "subagent cannot Write log.jsonl"           guard_file Write 'tbv/log.jsonl' reviewer
+expect_block "subagent cannot append to log.jsonl"       guard_bash 'echo "{}" >> tbv/log.jsonl' builder
 expect_block "subagent cannot run log-event.sh"          guard_bash "$HOME/.tbv/scripts/log-event.sh S001 reviewer APPROVED" reviewer
 expect_allow "Director may run log-event.sh"             guard_bash "$HOME/.tbv/scripts/log-event.sh S001 reviewer APPROVED"
-expect_block "subagent cannot cp over task-tree.json"    guard_bash 'cp /tmp/x vault/task-tree.json' builder
-expect_block "subagent cannot sed -i task-tree.json"     guard_bash 'sed -i s/a/b/ vault/task-tree.json' builder
-expect_block "subagent cannot write log.jsonl from python" guard_bash "python3 -c \"open('vault/log.jsonl','a')\"" builder
+expect_block "subagent cannot cp over task-tree.json"    guard_bash 'cp /tmp/x tbv/task-tree.json' builder
+expect_block "subagent cannot sed -i task-tree.json"     guard_bash 'sed -i s/a/b/ tbv/task-tree.json' builder
+expect_block "subagent cannot write log.jsonl from python" guard_bash "python3 -c \"open('tbv/log.jsonl','a')\"" builder
 # shellcheck disable=SC2016
-expect_block "subagent cannot hide a write in a command substitution" guard_bash 'cat $(cp x vault/task-tree.json)' builder
-expect_allow "subagent may pipe task-tree.json through jq" guard_bash 'jq .slices vault/task-tree.json | head' builder
-expect_allow "subagent may diff task-tree.json"          guard_bash 'git diff main -- vault/task-tree.json' builder
-expect_block "planner's vault writes go through Write, not the shell" guard_bash 'cp draft vault/plan-draft.json' planner
+expect_block "subagent cannot hide a write in a command substitution" guard_bash 'cat $(cp x tbv/task-tree.json)' builder
+expect_allow "subagent may pipe task-tree.json through jq" guard_bash 'jq .slices tbv/task-tree.json | head' builder
+expect_allow "subagent may diff task-tree.json"          guard_bash 'git diff main -- tbv/task-tree.json' builder
+expect_block "planner's tbv/ writes go through Write, not the shell" guard_bash 'cp draft tbv/plan-draft.json' planner
 
 echo "== checkpoint.sh — branch discipline =="
 
@@ -168,13 +168,13 @@ fi
 rm -rf "$repo"
 
 repo=$(make_repo)
-rm -rf "$repo/vault"
+rm -rf "$repo/tbv"
 git -C "$repo" checkout -q -b slice/S001
 echo change > "$repo/file.txt"
 before=$(commits "$repo")
 (cd "$repo" && "$CHECKPOINT" </dev/null >/dev/null 2>&1)
 after=$(commits "$repo")
-if [ "$after" -eq "$before" ]; then ok "no-ops without a vault"; else bad "no-ops without a vault" "committed"; fi
+if [ "$after" -eq "$before" ]; then ok "no-ops without tbv/"; else bad "no-ops without tbv/" "committed"; fi
 rm -rf "$repo"
 
 repo=$(make_repo)
@@ -209,7 +209,7 @@ fi
 
 echo "== guard.sh — builder briefs on trust-boundary slices name harden-diff =="
 hrepo=$(make_repo)
-cat > "$hrepo/vault/task-tree.json" <<'JSON'
+cat > "$hrepo/tbv/task-tree.json" <<'JSON'
 {"slices": [
   {"id": "S020", "title": "Shopper can sort a cart", "auditor_triggers": [],
    "risk": {"dimensions": {"blast_radius": 1, "reversibility": 1, "security": 3, "complexity": 1, "uncertainty": 1},
@@ -222,7 +222,7 @@ cat > "$hrepo/vault/task-tree.json" <<'JSON'
             "scope": {"change": "add a share link", "files": ["src/*"], "unchanged": [], "regressions": []},
             "rollback": "revert the squash commit"}},
   {"id": "S022", "title": "Shopper can print a cart"},
-  {"id": "S023", "title": "Shopper can see an empty cart", "auditor_triggers": [], "ui_contract": "vault/ui/cart/contract.md",
+  {"id": "S023", "title": "Shopper can see an empty cart", "auditor_triggers": [], "ui_contract": "tbv/ui/cart/contract.md",
    "risk": {"dimensions": {"blast_radius": 1, "reversibility": 1, "security": 3, "complexity": 1, "uncertainty": 1},
             "rationale": "renders the cart", "hazards": [],
             "scope": {"change": "empty cart state", "files": ["src/*"], "unchanged": [], "regressions": []},
@@ -243,7 +243,7 @@ expect_block "a slice without an auditor_triggers field fails closed" \
   guard_builder_in "$hrepo" "${HARD_BRIEF/S021/S022}"
 expect_block "a slice missing from task-tree.json is blocked" \
   guard_builder_in "$hrepo" "${HARD_BRIEF/S021/S099}"
-expect_block "a builder brief without a SLICE line is blocked in a vault project" \
+expect_block "a builder brief without a SLICE line is blocked in a TBV project" \
   guard_builder_in "$hrepo" "${HARD_BRIEF/SLICE: S021/}"
 expect_block "a builder dispatched into a worktree is checked against the main checkout's task-tree" \
   guard_builder_in "$hrepo/.worktrees/S021" "${HARD_BRIEF/harden-diff/a}"
@@ -259,27 +259,27 @@ jq -n --arg cwd "$hrepo" --arg p "${HARD_BRIEF/harden-diff/a}" \
   '{tool_name: "Agent", cwd: $cwd, tool_input: {subagent_type: "reviewer", prompt: $p}}' | "$GUARD" >/dev/null 2>&1 || reviewer_status=$?
 if [ "$reviewer_status" -eq 0 ]; then ok "only builder briefs carry the harden-diff check"; else bad "only builder briefs carry the harden-diff check" "exit $reviewer_status"; fi
 expect_block "a UI slice whose contract file is missing is blocked" guard_builder_in "$hrepo" "$UI_BRIEF"
-mkdir -p "$hrepo/vault/ui/cart"
-printf '# Cart\n' > "$hrepo/vault/ui/cart/contract.md"
+mkdir -p "$hrepo/tbv/ui/cart"
+printf '# Cart\n' > "$hrepo/tbv/ui/cart/contract.md"
 expect_block "a UI slice whose contract no human approved is blocked" guard_builder_in "$hrepo" "$UI_BRIEF"
-approve_ui_in "$hrepo" vault/ui/cart/contract.md
+approve_ui_in "$hrepo" tbv/ui/cart/contract.md
 expect_allow "a UI slice with an approved contract named in STANDING spawns" guard_builder_in "$hrepo" "$UI_BRIEF"
 expect_block "a UI slice's STANDING must name frontend-ui-engineering" \
   guard_builder_in "$hrepo" "${UI_BRIEF/frontend-ui-engineering/a}"
 expect_block "a UI slice's STANDING must name the contract path" \
-  guard_builder_in "$hrepo" "${UI_BRIEF/vault\/ui\/cart\/contract.md/the contract}"
+  guard_builder_in "$hrepo" "${UI_BRIEF/tbv\/ui\/cart\/contract.md/the contract}"
 expect_allow "a UI slice dispatched into a worktree reads the contract from the main checkout" \
   guard_builder_in "$hrepo/.worktrees/S021" "$UI_BRIEF"
-echo '<p>changed</p>' > "$hrepo/vault/ui/cart/prototype.html"
+echo '<p>changed</p>' > "$hrepo/tbv/ui/cart/prototype.html"
 expect_block "a UI slice is blocked once its folder changes after approval" guard_builder_in "$hrepo" "$UI_BRIEF"
 msg=$(jq -n --arg cwd "$hrepo" --arg p "$UI_BRIEF" \
   '{tool_name: "Agent", cwd: $cwd, tool_input: {subagent_type: "builder", prompt: $p}}' | "$GUARD" 2>&1 >/dev/null)
-if echo "$msg" | grep -q 'tbv approve vault/ui/cart/contract.md'; then
+if echo "$msg" | grep -q 'tbv approve tbv/ui/cart/contract.md'; then
   ok "the block names the tbv approve command the human runs"
 else
   bad "the block names the tbv approve command the human runs" "got: $msg"
 fi
-printf 'not json' > "$hrepo/vault/task-tree.json"
+printf 'not json' > "$hrepo/tbv/task-tree.json"
 expect_block "an unreadable task-tree.json fails closed" guard_builder_in "$hrepo" "$HARD_BRIEF"
 git -C "$hrepo" worktree remove --force "$hrepo/.worktrees/S021" 2>/dev/null
 rm -rf "$hrepo"
@@ -362,17 +362,21 @@ expect_allow "allows reading .env.example"                guard_bash 'cat .env.e
 expect_allow "allows piping into sha256sum"               guard_bash 'sha256sum x | cut -c1-8'
 expect_allow "allows a commit message in quotes"          guard_bash 'git commit -m "fix: x"'
 expect_allow "allows reading a file under /usr"           guard_bash 'cat /usr/lib/os-release'
-expect_block "subagent cannot write a globbed task-tree"  guard_bash 'cp x vault/task-tree.j*' builder
-expect_block "subagent cannot write Task-Tree.json, the same file on macOS and Windows" guard_bash 'cp x vault/Task-Tree.json' builder
-expect_block "subagent cannot cd into vault and write"    guard_bash 'cd vault && cp ../x task-*' builder
-expect_block "subagent cannot build the vault path from a variable" guard_bash 'f=task-tree; cp x vault/$f.json' builder
-expect_block "subagent cannot check vault out of history" guard_bash 'git checkout HEAD~1 -- vault' builder
-expect_block "subagent cannot write vault through git diff --output" guard_bash 'git diff --output=vault/log.jsonl' builder
-expect_allow "subagent may grep stories.md"               guard_bash 'grep -n S001 vault/stories.md' builder
+expect_block "subagent cannot write a globbed task-tree"  guard_bash 'cp x tbv/task-tree.j*' builder
+expect_block "subagent cannot write Task-Tree.json, the same file on macOS and Windows" guard_bash 'cp x tbv/Task-Tree.json' builder
+expect_block "subagent cannot cd into tbv/ and write"    guard_bash 'cd tbv && cp ../x task-*' builder
+expect_block "subagent cannot build the tbv/ path from a variable" guard_bash 'f=task-tree; cp x tbv/$f.json' builder
+expect_block "subagent cannot check tbv/ out of history" guard_bash 'git checkout HEAD~1 -- tbv' builder
+expect_block "subagent cannot write tbv/ through git diff --output" guard_bash 'git diff --output=tbv/log.jsonl' builder
+expect_allow "subagent may grep stories.md"               guard_bash 'grep -n S001 tbv/stories.md' builder
 expect_allow "subagent may run tests"                     guard_bash 'python -m pytest -q' builder
+expect_allow "subagent may run noisy commands through tbv run" guard_bash 'tbv run -- npm test' builder
+expect_allow "subagent may run gate.sh from the ~/.tbv install" guard_bash '~/.tbv/scripts/gate.sh test -- tests/cart' builder
+expect_allow "subagent may run the installed tbv CLI by path" guard_bash '~/.tbv/scripts/tbv run -- pytest -q' builder
+expect_block "subagent cannot write tbv/ by absolute path" guard_bash 'cp x /home/me/app/tbv/stories.md' builder
 }
-expect_block "subagent cannot NotebookEdit task-tree.json" guard_raw '{"tool_name":"NotebookEdit","agent_id":"a","agent_type":"builder","tool_input":{"notebook_path":"vault/task-tree.json"}}'
-expect_block "subagent cannot Write TASK-TREE.json"        guard_raw '{"tool_name":"Write","agent_id":"a","agent_type":"builder","tool_input":{"file_path":"vault/TASK-TREE.json"}}'
+expect_block "subagent cannot NotebookEdit task-tree.json" guard_raw '{"tool_name":"NotebookEdit","agent_id":"a","agent_type":"builder","tool_input":{"notebook_path":"tbv/task-tree.json"}}'
+expect_block "subagent cannot Write TASK-TREE.json"        guard_raw '{"tool_name":"Write","agent_id":"a","agent_type":"builder","tool_input":{"file_path":"tbv/TASK-TREE.json"}}'
 expect_block "fails closed on a payload that isn't JSON"   guard_raw 'not json'
 expect_block "fails closed when a command arrives as an object" guard_raw '{"tool_name":"Bash","tool_input":{"command":{"x":"git reset --hard"}}}'
 expect_block "treats an unknown tool carrying a command as a shell call" guard_raw '{"tool_name":"runInTerminal2","tool_input":{"command":"git reset --hard"}}'
@@ -386,87 +390,87 @@ else
   bad "guard denies Cursor's beforeReadFile on .env.local with deny JSON" "exit $status: $out"
 fi
 
-echo "== vault-guard.sh — Director-only files are restored whatever wrote them =="
+echo "== tbv-guard.sh — Director-only files are restored whatever wrote them =="
 
-repo=$(make_vault_repo)
-echo '{"slices":[{"id":"S001","status":"done"}]}' > "$repo/vault/task-tree.json"
+repo=$(make_tbv_repo)
+echo '{"slices":[{"id":"S001","status":"done"}]}' > "$repo/tbv/task-tree.json"
 status=0; out=$(vg "$repo" PostToolUse builder Bash 'python3 tamper.py') || status=$?
-if [ "$status" -eq 2 ] && echo "$out" | grep -q "RESTORED: vault/task-tree.json" \
-   && grep -q building "$repo/vault/task-tree.json"; then
+if [ "$status" -eq 2 ] && echo "$out" | grep -q "RESTORED: tbv/task-tree.json" \
+   && grep -q building "$repo/tbv/task-tree.json"; then
   ok "a subagent's write to task-tree.json is undone, however it was made"
 else
   bad "a subagent's write to task-tree.json is undone, however it was made" "exit $status: $out"
 fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
-echo '{"forged":true}' >> "$repo/vault/log.jsonl"
+repo=$(make_tbv_repo)
+echo '{"forged":true}' >> "$repo/tbv/log.jsonl"
 status=0; out=$(vg "$repo" SubagentStop reviewer) || status=$?
-if [ "$status" -eq 2 ] && [ ! -s "$repo/vault/log.jsonl" ]; then
+if [ "$status" -eq 2 ] && [ ! -s "$repo/tbv/log.jsonl" ]; then
   ok "a forged log.jsonl line is undone when the subagent stops"
 else
   bad "a forged log.jsonl line is undone when the subagent stops" "exit $status: $out"
 fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
-vg "$repo" PreToolUse "" Bash 'jq . vault/task-tree.json > t && mv t vault/task-tree.json' >/dev/null
-echo '{"slices":[]}' > "$repo/vault/task-tree.json"
-vg "$repo" PostToolUse "" Bash 'jq . vault/task-tree.json > t && mv t vault/task-tree.json' >/dev/null
+repo=$(make_tbv_repo)
+vg "$repo" PreToolUse "" Bash 'jq . tbv/task-tree.json > t && mv t tbv/task-tree.json' >/dev/null
+echo '{"slices":[]}' > "$repo/tbv/task-tree.json"
+vg "$repo" PostToolUse "" Bash 'jq . tbv/task-tree.json > t && mv t tbv/task-tree.json' >/dev/null
 status=0; vg "$repo" PostToolUse builder >/dev/null || status=$?
-if [ "$status" -eq 0 ] && grep -q '"slices":\[\]' "$repo/vault/task-tree.json"; then
+if [ "$status" -eq 0 ] && grep -q '"slices":\[\]' "$repo/tbv/task-tree.json"; then
   ok "the Director's own task-tree.json write is kept"
 else
-  bad "the Director's own task-tree.json write is kept" "exit $status: $(cat "$repo/vault/task-tree.json")"
+  bad "the Director's own task-tree.json write is kept" "exit $status: $(cat "$repo/tbv/task-tree.json")"
 fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
+repo=$(make_tbv_repo)
 vg "$repo" PreToolUse "" Edit >/dev/null
 status=0; out=$(vg "$repo" PostToolUse builder) || status=$?
 if [ "$status" -eq 0 ]; then ok "a subagent check waits while the Director is mid-write"; else bad "a subagent check waits while the Director is mid-write" "exit $status: $out"; fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
-echo '{"slices":[]}' > "$repo/vault/task-tree.json"
+repo=$(make_tbv_repo)
+echo '{"slices":[]}' > "$repo/tbv/task-tree.json"
 status=0; out=$(vg "$repo" PostToolUse "" Bash 'npm test') || status=$?
 status2=0; vg "$repo" PostToolUse builder >/dev/null || status2=$?
-if [ "$status" -eq 2 ] && echo "$out" | grep -q "VAULT CHANGED" && [ "$status2" -eq 0 ]; then
-  ok "an unexplained vault change is reported to the Director, then accepted as theirs"
+if [ "$status" -eq 2 ] && echo "$out" | grep -q "TBV CHANGED" && [ "$status2" -eq 0 ]; then
+  ok "an unexplained tbv/ change is reported to the Director, then accepted as theirs"
 else
-  bad "an unexplained vault change is reported to the Director, then accepted as theirs" "exit $status/$status2: $out"
+  bad "an unexplained tbv/ change is reported to the Director, then accepted as theirs" "exit $status/$status2: $out"
 fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
-rm "$repo/vault/task-tree.json" && (cd "$repo" && "$VAULT_GUARD" --snapshot </dev/null)
-echo '{}' > "$repo/vault/task-tree.json"
+repo=$(make_tbv_repo)
+rm "$repo/tbv/task-tree.json" && (cd "$repo" && "$TBV_GUARD" --snapshot </dev/null)
+echo '{}' > "$repo/tbv/task-tree.json"
 status=0; vg "$repo" PostToolUse builder >/dev/null || status=$?
-if [ "$status" -eq 2 ] && [ ! -e "$repo/vault/task-tree.json" ]; then
+if [ "$status" -eq 2 ] && [ ! -e "$repo/tbv/task-tree.json" ]; then
   ok "a task-tree.json a subagent creates from nothing is removed"
 else
   bad "a task-tree.json a subagent creates from nothing is removed" "exit $status"
 fi
 rm -rf "$repo"
 
-repo=$(make_vault_repo)
+repo=$(make_tbv_repo)
 git -C "$repo" worktree add -q "$repo/.worktrees/S009" -b slice/S009
-echo '{"slices":[]}' > "$repo/.worktrees/S009/vault/task-tree.json"
-printf '# P\n## Gate\n- gate.test: none\n' > "$repo/vault/project.md"
+echo '{"slices":[]}' > "$repo/.worktrees/S009/tbv/task-tree.json"
+printf '# P\n## Gate\n- gate.test: none\n' > "$repo/tbv/project.md"
 git -C "$repo/.worktrees/S009" add -A && git -C "$repo/.worktrees/S009" commit -q -m tamper
 status=0; out=$(cd "$repo/.worktrees/S009" && "$GATE" 2>&1) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "Director-only files" && echo "$out" | grep -q "vault/task-tree.json"; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "Director-only files" && echo "$out" | grep -q "tbv/task-tree.json"; then
   ok "gate fails a worktree branch that changes task-tree.json, before a squash-merge carries it into main"
 else
   bad "gate fails a worktree branch that changes task-tree.json, before a squash-merge carries it into main" "exit $status: $out"
 fi
 rm -rf "$repo"
 
-echo "== vault-guard.sh — human-only files survive any tool call =="
-repo=$(make_vault_repo)
+echo "== tbv-guard.sh — human-only files survive any tool call =="
+repo=$(make_tbv_repo)
 mkdir -p "$repo/.git/tbv"
 echo '{"slice":"S001","decision":"approve"}' > "$repo/.git/tbv/approvals.jsonl"
-(cd "$repo" && "$VAULT_GUARD" --snapshot </dev/null)
+(cd "$repo" && "$TBV_GUARD" --snapshot </dev/null)
 vg "$repo" PreToolUse "" Bash 'python3 forge.py' >/dev/null
 echo '{"slice":"S002","decision":"approve","forged":true}' >> "$repo/.git/tbv/approvals.jsonl"
 status=0; out=$(vg "$repo" PostToolUse "" Bash 'python3 forge.py') || status=$?
@@ -484,24 +488,24 @@ else
   bad "an approval a background job writes between tool calls is undone at the next call" "exit $status: $out"
 fi
 vg "$repo" PostToolUse "" Bash 'ls' >/dev/null
-echo '{"thresholds":{"high":99,"critical":100}}' > "$repo/vault/risk-policy.json"
+echo '{"thresholds":{"high":99,"critical":100}}' > "$repo/tbv/risk-policy.json"
 status=0; vg "$repo" PostToolUse builder >/dev/null || status=$?
-if [ "$status" -eq 2 ] && [ ! -e "$repo/vault/risk-policy.json" ]; then ok "a risk policy a subagent writes is removed"; else bad "a risk policy a subagent writes is removed" "exit $status"; fi
-vg "$repo" PreToolUse "" Bash 'jq . vault/task-tree.json' >/dev/null
-echo '{"thresholds":{"moderate":10}}' > "$repo/vault/risk-policy.json"
-status=0; vg "$repo" PostToolUse "" Bash 'jq . vault/task-tree.json' >/dev/null || status=$?
+if [ "$status" -eq 2 ] && [ ! -e "$repo/tbv/risk-policy.json" ]; then ok "a risk policy a subagent writes is removed"; else bad "a risk policy a subagent writes is removed" "exit $status"; fi
+vg "$repo" PreToolUse "" Bash 'jq . tbv/task-tree.json' >/dev/null
+echo '{"thresholds":{"moderate":10}}' > "$repo/tbv/risk-policy.json"
+status=0; vg "$repo" PostToolUse "" Bash 'jq . tbv/task-tree.json' >/dev/null || status=$?
 status2=0; vg "$repo" PreToolUse "" Bash 'ls' >/dev/null; vg "$repo" PostToolUse "" Bash 'ls' >/dev/null || status2=$?
-if [ "$status" -eq 2 ] && [ "$status2" -eq 0 ] && [ ! -e "$repo/vault/risk-policy.json" ]; then
-  ok "even with the Director mid-write to vault/, a policy change in the call is undone"
+if [ "$status" -eq 2 ] && [ "$status2" -eq 0 ] && [ ! -e "$repo/tbv/risk-policy.json" ]; then
+  ok "even with the Director mid-write to tbv/, a policy change in the call is undone"
 else
-  bad "even with the Director mid-write to vault/, a policy change in the call is undone" "exit $status/$status2"
+  bad "even with the Director mid-write to tbv/, a policy change in the call is undone" "exit $status/$status2"
 fi
-echo '{"thresholds":{"moderate":15}}' > "$repo/vault/risk-policy.json"
+echo '{"thresholds":{"moderate":15}}' > "$repo/tbv/risk-policy.json"
 vg "$repo" PreToolUse "" Bash 'ls' >/dev/null
 status=0; vg "$repo" PostToolUse "" Bash 'ls' >/dev/null || status=$?
-if [ "$status" -eq 0 ] && grep -q '"moderate":15' "$repo/vault/risk-policy.json"; then ok "a human's edit between tool calls is kept"; else bad "a human's edit between tool calls is kept" "exit $status"; fi
+if [ "$status" -eq 0 ] && grep -q '"moderate":15' "$repo/tbv/risk-policy.json"; then ok "a human's edit between tool calls is kept"; else bad "a human's edit between tool calls is kept" "exit $status"; fi
 echo '{"slice":"S003","decision":"approve","human":true}' >> "$repo/.git/tbv/approvals.jsonl"
-(cd "$repo" && "$VAULT_GUARD" --human-snapshot </dev/null)
+(cd "$repo" && "$TBV_GUARD" --human-snapshot </dev/null)
 status=0; vg "$repo" PostToolUse builder >/dev/null || status=$?
 if [ "$status" -eq 0 ] && grep -q '"human":true' "$repo/.git/tbv/approvals.jsonl"; then
   ok "a tbv approve write mid-call survives (it re-snapshots the ledger)"
@@ -509,15 +513,15 @@ else
   bad "a tbv approve write mid-call survives (it re-snapshots the ledger)" "exit $status"
 fi
 git -C "$repo" worktree add -q "$repo/.worktrees/S009" -b slice/S009
-echo '{}' > "$repo/.worktrees/S009/vault/risk-policy.json"
-printf '# P\n## Gate\n- gate.test: none\n' > "$repo/vault/project.md"
+echo '{}' > "$repo/.worktrees/S009/tbv/risk-policy.json"
+printf '# P\n## Gate\n- gate.test: none\n' > "$repo/tbv/project.md"
 git -C "$repo/.worktrees/S009" add -A && git -C "$repo/.worktrees/S009" commit -q -m tamper
 status=0; out=$(cd "$repo/.worktrees/S009" && "$GATE" 2>&1) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "vault/risk-policy.json"; then ok "gate fails a slice branch that changes the risk policy"; else bad "gate fails a slice branch that changes the risk policy" "exit $status: $out"; fi
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "tbv/risk-policy.json"; then ok "gate fails a slice branch that changes the risk policy"; else bad "gate fails a slice branch that changes the risk policy" "exit $status: $out"; fi
 rm -rf "$repo"
 
 echo "== guard.sh — Copilot CLI and Cursor agents =="
-repo=$(make_vault_repo)
+repo=$(make_tbv_repo)
 status=0; out=$(jq -n --arg cwd "$repo" '{hook_event_name: "PreToolUse", cwd: $cwd, tool_name: "view", tool_input: {path: ".env"}}' | "$GUARD" 2>&1) || status=$?
 if [ "$status" -eq 2 ]; then ok "the Copilot CLI's view tool can't read .env"; else bad "the Copilot CLI's view tool can't read .env" "exit $status: $out"; fi
 expect_block "an agent can't unset CURSOR_AGENT to pass for a human" guard_in "$repo" 'unset CURSOR_AGENT; true'
@@ -526,7 +530,7 @@ for marker in CURSOR_AGENT COPILOT_AGENT TBV_AGENT; do
   status=0; out=$(env -u CLAUDECODE "$marker=1" "$ROOT/scripts/approve.sh" S001 2>&1) || status=$?
   if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell ($marker is set)"; then ok "tbv approve refuses when $marker is set"; else bad "tbv approve refuses when $marker is set" "exit $status: $out"; fi
 done
-status=0; out=$(env -u CLAUDECODE CURSOR_AGENT=1 "$ROOT/scripts/tbv" approve vault/ui/x/contract.md 2>&1) || status=$?
+status=0; out=$(env -u CLAUDECODE CURSOR_AGENT=1 "$ROOT/scripts/tbv" approve tbv/ui/x/contract.md 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell (CURSOR_AGENT is set)"; then ok "tbv approve refuses inside a Cursor agent's shell"; else bad "tbv approve refuses inside a Cursor agent's shell" "exit $status: $out"; fi
 
 

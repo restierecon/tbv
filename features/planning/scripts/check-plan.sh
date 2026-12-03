@@ -2,18 +2,18 @@
 # shellcheck source=/dev/null
 [ -f "$(dirname "$0")/jq-text.sh" ] && . "$(dirname "$0")/jq-text.sh"
 
-plan="${1:-vault/plan-draft.json}"
+plan="${1:-tbv/plan-draft.json}"
 command -v jq >/dev/null 2>&1 || { echo "check-plan: FAIL — jq not installed" >&2; exit 1; }
 [ -f "$plan" ] || { echo "check-plan: FAIL — no plan at $plan" >&2; exit 1; }
 
 known=()
-if [ -f vault/task-tree.json ]; then
-  ids=$(jq -r '.slices[]?.id // empty' vault/task-tree.json) \
-    || { echo "check-plan: FAIL — vault/task-tree.json is not valid JSON" >&2; exit 1; }
+if [ -f tbv/task-tree.json ]; then
+  ids=$(jq -r '.slices[]?.id // empty' tbv/task-tree.json) \
+    || { echo "check-plan: FAIL — tbv/task-tree.json is not valid JSON" >&2; exit 1; }
   while IFS= read -r id; do [ -n "$id" ] && known+=("$id"); done <<<"$ids"
 fi
-if [ -f vault/stories.md ]; then
-  while IFS= read -r id; do known+=("$id"); done < <(sed -n 's/^## \([^ ]*\) .*/\1/p' vault/stories.md)
+if [ -f tbv/stories.md ]; then
+  while IFS= read -r id; do known+=("$id"); done < <(sed -n 's/^## \([^ ]*\) .*/\1/p' tbv/stories.md)
 fi
 external=$(printf '%s\n' "${known[@]}" | jq -R . | jq -s 'map(select(length > 0))')
 features=null
@@ -49,8 +49,8 @@ errors=$(jq -r --argjson external "$external" --argjson features "$features" '
         (if has("ui_contract") | not
          then "\($s): missing ui_contract — the approved contract path for a slice that renders UI, null otherwise"
          elif .ui_contract == null then empty
-         elif (.ui_contract | type) == "string" and (.ui_contract | test("^vault/ui/[^/]+/contract\\.md$")) then empty
-         else "\($s): ui_contract \(.ui_contract | tojson) must be null or vault/ui/<feature-slug>/contract.md" end),
+         elif (.ui_contract | type) == "string" and (.ui_contract | test("^tbv/ui/[^/]+/contract\\.md$")) then empty
+         else "\($s): ui_contract \(.ui_contract | tojson) must be null or tbv/ui/<feature-slug>/contract.md" end),
         (if $features == null then empty
          elif (.feature | type) != "string" or (.feature | test("^[a-z0-9]+(-[a-z0-9]+)*$") | not)
          then "\($s): feature must name the FEATURES.md entry it belongs to (got: \(.feature // "none"))"
@@ -77,7 +77,7 @@ while IFS=$'\t' read -r sid contract; do
   [ -n "$contract" ] || continue
   verdict=$("$(dirname "$0")/ui-approval.sh" check "$contract" 2>&1) || ui_errors+="$sid: ${verdict#UI: }"$'\n'
 done < <(jq -r '.[]? | select(type == "object" and (.ui_contract | type) == "string"
-                                and (.ui_contract | test("^vault/ui/[^/]+/contract\\.md$")))
+                                and (.ui_contract | test("^tbv/ui/[^/]+/contract\\.md$")))
                  | [(.id // "?"), .ui_contract] | @tsv' "$plan" 2>/dev/null)
 errors=$(printf '%s\n%s\n' "$errors" "$ui_errors" | sed '/^$/d')
 

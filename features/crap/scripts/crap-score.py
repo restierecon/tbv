@@ -8,7 +8,7 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
-SKIP_DIRS = ["node_modules", "target", "build", "dist", "coverage", ".venv", "venv", ".git", ".gate", "vault", ".worktrees"]
+SKIP_DIRS = ["node_modules", "target", "build", "dist", "coverage", ".venv", "venv", ".git", ".gate", "tbv", ".worktrees"]
 
 
 def usage():

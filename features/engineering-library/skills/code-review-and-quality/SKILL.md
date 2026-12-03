@@ -1,6 +1,6 @@
 ---
 name: code-review-and-quality
-description: Conducts multi-axis code review. Not for slices in a vault/ project (the reviewer agent's checklist covers those). Use before merging an ad-hoc change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch.
+description: Conducts multi-axis code review. Not for slices in a tbv/ project (the reviewer agent's checklist covers those). Use before merging an ad-hoc change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch.
 ---
 
 # Code Review and Quality
@@ -11,7 +11,7 @@ Multi-dimensional code review with quality gates. Every change gets reviewed bef
 
 **The approval standard:** Approve a change when it definitely improves overall code health, even if it isn't perfect. Perfect code doesn't exist — the goal is continuous improvement. Don't block a change because it isn't exactly how you would have written it. If it improves the codebase and follows the project's conventions, approve it.
 
-**In a vault-tracked project running the Autonomous Engineering Protocol**, don't
+**In a tbv-tracked project running the Autonomous Engineering Protocol**, don't
 use this skill on a slice. The builder's own passes (clean-diff, harden-diff) and the
 `reviewer` agent's checklist cover slices, and both manifests say to skip this skill.
 The reviewer's value is cold-eyes isolation — no memory of how the work was produced —

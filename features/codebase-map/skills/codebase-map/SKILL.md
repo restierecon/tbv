@@ -10,7 +10,7 @@ go stale. Nothing has to keep it in sync. It reads committed trees only, so comm
 before you build.
 
 ## Commands (run from anywhere in the repo; Python 3, lizard for complexity)
-- `python3 ~/.tbv/scripts/codebase-graph.py build [--coverage <report>] [--rules vault/architecture.json] [--days 90]`
+- `python3 ~/.tbv/scripts/codebase-graph.py build [--coverage <report>] [--rules tbv/architecture.json] [--days 90]`
   writes `.gate/graph.json` and `.gate/graph.html` for HEAD (`--rev` for another
   revision) and prints a summary of at most 20 lines: GRAPH totals, a SEEN line
   saying how much of the repo it analysed and how, the flagged folders and files,
@@ -134,7 +134,7 @@ high-risk item: name, signals, and the `why` that matters most. Then a link to t
 HTML: open it with the Artifact tool or send the file, and never paste its contents.
 End with one suggested next step.
 
-## Fitness rules (vault/architecture.json, set by a human in /grill)
+## Fitness rules (tbv/architecture.json, set by a human in /grill)
 ```json
 {"no_new_cycles": true,
  "forbid": [{"from": "src/domain/**", "to": "src/infra/**", "why": "ADR-004: domain stays free of I/O"}]}
@@ -163,7 +163,7 @@ A shopper pays for their cart and gets an order confirmation.
 - **Lines:** `code:`, `tests:`, `docs:` take comma-separated paths. A folder ends in
   `/`, `*` stays in one folder, `**` crosses folders, and `README.md#section` points at a
   section. `uses:` names other feature ids.
-- **Coverage:** every tracked file outside `vault/` belongs to at least one feature.
+- **Coverage:** every tracked file outside `tbv/` belongs to at least one feature.
   Repo-wide files go in a `project` entry, and code several features use in `shared`.
 - **The check fails** on a heading that isn't `## <lowercase-id> - <Name>`, an unknown
   `- <word>:` line, a duplicate id, an entry with no paths, a path that matches nothing,

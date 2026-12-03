@@ -19,10 +19,10 @@ repo=$(mktemp -d)
 git -C "$repo" init -q -b main
 git -C "$repo" config user.email test@test
 git -C "$repo" config user.name test
-mkdir -p "$repo/vault"
+mkdir -p "$repo/tbv"
 printf '# Project\n## Gate\n- gate.test: %s\n- gate.mutation: %s\n' \
   "$PY -m pytest -q" \
-  "rm -rf mutants && $PY -m mutmut run >/dev/null 2>&1 && $PY -m mutmut results --all true 2>/dev/null | $PY \"$ADAPTER\" -" > "$repo/vault/project.md"
+  "rm -rf mutants && $PY -m mutmut run >/dev/null 2>&1 && $PY -m mutmut results --all true 2>/dev/null | $PY \"$ADAPTER\" -" > "$repo/tbv/project.md"
 git -C "$repo" add -A
 git -C "$repo" commit -q -m "sample project"
 

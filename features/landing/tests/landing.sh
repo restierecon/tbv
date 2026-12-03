@@ -6,58 +6,58 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 
 echo "== adopt-plan.sh / record-gate.sh / land-slice.sh — one call per Director step =="
 d=$(make_risk_repo "[]")
-jq -n --argjson a "$(plan_slice S010)" --argjson b "$(plan_slice S011 '["S010"]')" '[$a, $b]' > "$d/vault/plan-draft.json"
+jq -n --argjson a "$(plan_slice S010)" --argjson b "$(plan_slice S011 '["S010"]')" '[$a, $b]' > "$d/tbv/plan-draft.json"
 
 status=0; out=$(in_repo "$d" "$ADOPT" S011) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "S011 needs S010" && [ "$(jq '.slices | length' "$d/vault/task-tree.json")" = "0" ]; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "S011 needs S010" && [ "$(jq '.slices | length' "$d/tbv/task-tree.json")" = "0" ]; then
   ok "adopt-plan refuses a slice whose dependency stays behind in the draft"
 else
   bad "adopt-plan refuses a slice whose dependency stays behind in the draft" "exit $status: $out"
 fi
-cp "$d/vault/plan-draft.json" "$d/good.json"
-jq '.[0].title = "Cart persistence layer"' "$d/good.json" > "$d/vault/plan-draft.json"
+cp "$d/tbv/plan-draft.json" "$d/good.json"
+jq '.[0].title = "Cart persistence layer"' "$d/good.json" > "$d/tbv/plan-draft.json"
 status=0; out=$(in_repo "$d" "$ADOPT") || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "check-plan.sh failed" && [ "$(jq '.slices | length' "$d/vault/task-tree.json")" = "0" ]; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "check-plan.sh failed" && [ "$(jq '.slices | length' "$d/tbv/task-tree.json")" = "0" ]; then
   ok "adopt-plan runs check-plan.sh first and adopts nothing from a draft that fails it"
 else
   bad "adopt-plan runs check-plan.sh first and adopts nothing from a draft that fails it" "exit $status: $out"
 fi
-mv "$d/good.json" "$d/vault/plan-draft.json"
+mv "$d/good.json" "$d/tbv/plan-draft.json"
 status=0; out=$(in_repo "$d" "$ADOPT") || status=$?
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "^ADOPTED: 2 of 2 slices, draft deleted" && echo "$out" | grep -q "^RISK: S010 class=low" \
-   && [ "$(jq -c '[.slices[].id]' "$d/vault/task-tree.json")" = '["S010","S011"]' ] \
-   && [ "$(jq -s '[.[] | select(.event == "risk")] | length' "$d/vault/log.jsonl")" = "2" ] \
-   && [ ! -e "$d/vault/plan-draft.json" ] && [ -z "$(git -C "$d" status --porcelain)" ] \
-   && [ "$(git -C "$d" log -1 --format=%s)" = "chore(vault): adopt plan S010 S011" ]; then
+   && [ "$(jq -c '[.slices[].id]' "$d/tbv/task-tree.json")" = '["S010","S011"]' ] \
+   && [ "$(jq -s '[.[] | select(.event == "risk")] | length' "$d/tbv/log.jsonl")" = "2" ] \
+   && [ ! -e "$d/tbv/plan-draft.json" ] && [ -z "$(git -C "$d" status --porcelain)" ] \
+   && [ "$(git -C "$d" log -1 --format=%s)" = "chore(tbv): adopt plan S010 S011" ]; then
   ok "adopt-plan copies the slices, records each risk assessment, deletes the draft and commits — one call"
 else
   bad "adopt-plan copies the slices, records each risk assessment, deletes the draft and commits — one call" "exit $status: $out / $(git -C "$d" status --porcelain)"
 fi
-jq -n --argjson a "$(plan_slice S010)" '[$a]' > "$d/vault/plan-draft.json"
+jq -n --argjson a "$(plan_slice S010)" '[$a]' > "$d/tbv/plan-draft.json"
 status=0; out=$(in_repo "$d" "$ADOPT") || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "already in vault/task-tree.json: S010"; then ok "adopt-plan never adopts a slice twice"; else bad "adopt-plan never adopts a slice twice" "exit $status: $out"; fi
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "already in tbv/task-tree.json: S010"; then ok "adopt-plan never adopts a slice twice"; else bad "adopt-plan never adopts a slice twice" "exit $status: $out"; fi
 out=$(in_repo "$d" "$ADOPT" --discard)
-if echo "$out" | grep -q "^DISCARDED" && [ ! -e "$d/vault/plan-draft.json" ]; then ok "adopt-plan --discard deletes a rejected draft"; else bad "adopt-plan --discard deletes a rejected draft" "$out"; fi
+if echo "$out" | grep -q "^DISCARDED" && [ ! -e "$d/tbv/plan-draft.json" ]; then ok "adopt-plan --discard deletes a rejected draft"; else bad "adopt-plan --discard deletes a rejected draft" "$out"; fi
 
 slice_change "$d" S010 "cart work"
 P10=$(pid_of "$d" S010)
-before=$(wc -l < "$d/vault/log.jsonl")
+before=$(wc -l < "$d/tbv/log.jsonl")
 status=0; out=$(in_repo "$d" "$RECORD" S010 reviewer PASS) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "reviewer takes one of: APPROVED REJECTED BLOCKED" && [ "$(wc -l < "$d/vault/log.jsonl")" -eq "$before" ]; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "reviewer takes one of: APPROVED REJECTED BLOCKED" && [ "$(wc -l < "$d/tbv/log.jsonl")" -eq "$before" ]; then
   ok "record-gate refuses a verdict the gate can't give and records nothing"
 else
   bad "record-gate refuses a verdict the gate can't give and records nothing" "exit $status: $out"
 fi
 status=0; out=$(in_repo "$d" "$RECORD" S099 automated FAIL) || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "S099 is not in vault/task-tree.json"; then ok "record-gate refuses a slice that isn't live"; else bad "record-gate refuses a slice that isn't live" "exit $status: $out"; fi
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "S099 is not in tbv/task-tree.json"; then ok "record-gate refuses a slice that isn't live"; else bad "record-gate refuses a slice that isn't live" "exit $status: $out"; fi
 status=0; out=$(in_repo "$d" "$RECORD" S010 automated FAIL --gate-line "GATE: PASS @ sha=abc1234 patch_id=$P10") || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "disagrees with the gate line" && [ "$(wc -l < "$d/vault/log.jsonl")" -eq "$before" ]; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "disagrees with the gate line" && [ "$(wc -l < "$d/tbv/log.jsonl")" -eq "$before" ]; then
   ok "record-gate refuses a verdict that contradicts the gate line it was handed"
 else
   bad "record-gate refuses a verdict that contradicts the gate line it was handed" "exit $status: $out"
 fi
 status=0; out=$(in_repo "$d" "$RECORD" S010 automated PASS --gate-line "GATE: PASS @ sha=abc1234 patch_id=$P10") || status=$?
-if [ "$status" -eq 1 ] && echo "$out" | grep -q "no gate.sh receipt of a PASS at patch_id $P10" && [ "$(wc -l < "$d/vault/log.jsonl")" -eq "$before" ]; then
+if [ "$status" -eq 1 ] && echo "$out" | grep -q "no gate.sh receipt of a PASS at patch_id $P10" && [ "$(wc -l < "$d/tbv/log.jsonl")" -eq "$before" ]; then
   ok "record-gate refuses an automated PASS that gate.sh never wrote a receipt for, however the line reads"
 else
   bad "record-gate refuses an automated PASS that gate.sh never wrote a receipt for, however the line reads" "exit $status: $out"
@@ -71,21 +71,21 @@ else
 fi
 seed_receipt "$d" "$P10"
 status=0; out=$(in_repo "$d" "$RECORD" S010 automated PASS --gate-line "GATE: PASS @ sha=abc1234 patch_id=$P10") || status=$?
-last=$(tail -1 "$d/vault/log.jsonl")
+last=$(tail -1 "$d/tbv/log.jsonl")
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "^RECORDED: S010 automated PASS" \
-   && [ "$(jq -r '.slices[] | select(.id == "S010") | .gates.automated' "$d/vault/task-tree.json")" = "PASS" ] \
+   && [ "$(jq -r '.slices[] | select(.id == "S010") | .gates.automated' "$d/tbv/task-tree.json")" = "PASS" ] \
    && [ "$(jq -r '"\(.event) \(.verdict) \(.sha) \(.patch_id)"' <<<"$last")" = "gate PASS abc1234 $P10" ] \
-   && [ -z "$(git -C "$d" status --porcelain)" ] && [ "$(git -C "$d" log -1 --format=%s)" = "chore(vault): record automated PASS (S010)" ]; then
+   && [ -z "$(git -C "$d" status --porcelain)" ] && [ "$(git -C "$d" log -1 --format=%s)" = "chore(tbv): record automated PASS (S010)" ]; then
   ok "record-gate writes task-tree.json, logs sha and patch_id from the gate line, and commits — one call"
 else
   bad "record-gate writes task-tree.json, logs sha and patch_id from the gate line, and commits — one call" "exit $status: $out / $last"
 fi
 in_repo "$d" "$RECORD" S010 auditor "skip: no trigger" >/dev/null
-if [ "$(jq -r '.slices[] | select(.id == "S010") | .gates.auditor' "$d/vault/task-tree.json")" = "skip: no trigger" ] \
-   && [ "$(tail -1 "$d/vault/log.jsonl" | jq -r '"\(.event) \(.verdict)"')" = "auditor skip: no trigger" ]; then
+if [ "$(jq -r '.slices[] | select(.id == "S010") | .gates.auditor' "$d/tbv/task-tree.json")" = "skip: no trigger" ] \
+   && [ "$(tail -1 "$d/tbv/log.jsonl" | jq -r '"\(.event) \(.verdict)"')" = "auditor skip: no trigger" ]; then
   ok "a gate that doesn't apply is recorded as skip: <reason> in both places"
 else
-  bad "a gate that doesn't apply is recorded as skip: <reason> in both places" "$(tail -1 "$d/vault/log.jsonl")"
+  bad "a gate that doesn't apply is recorded as skip: <reason> in both places" "$(tail -1 "$d/tbv/log.jsonl")"
 fi
 
 main_before=$(git -C "$d" rev-parse main)
@@ -105,8 +105,8 @@ in_repo "$d" "$RECORD" S010 reviewer APPROVED --patch-id "$P10" --evidence unit-
 expect_allow "guard.sh lets land-slice.sh through once the controls are in" guard_in "$d" "$LAND S010"
 git -C "$d" checkout -q slice/S010
 status=0; out=$(in_repo "$d" "$LAND" S010) || status=$?
-tree_s010=$(jq -c '.slices[] | select(.id == "S010") | [.status, .gates.risk]' "$d/vault/task-tree.json")
-merge_line=$(jq -c 'select(.event == "merge")' "$d/vault/log.jsonl" | tail -1)
+tree_s010=$(jq -c '.slices[] | select(.id == "S010") | [.status, .gates.risk]' "$d/tbv/task-tree.json")
+merge_line=$(jq -c 'select(.event == "merge")' "$d/tbv/log.jsonl" | tail -1)
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "^LANDED: S010 at [0-9a-f]* · tag S010-done · branch deleted" \
    && [ "$(git -C "$d" branch --show-current)" = "main" ] && grep -q "cart work" "$d/src/app.txt" \
    && git -C "$d" rev-parse -q --verify refs/tags/S010-done >/dev/null && ! git -C "$d" rev-parse -q --verify slice/S010 >/dev/null \

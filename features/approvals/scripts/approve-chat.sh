@@ -138,7 +138,7 @@ list_pending() {
   [ -n "$out" ] || say "Nothing is waiting on you."
   say "Waiting on you:
 $out
-Send tbv approve <ID> (or tbv approve vault/ui/<feature>/contract.md) to see the change brief and diff."
+Send tbv approve <ID> (or tbv approve tbv/ui/<feature>/contract.md) to see the change brief and diff."
 }
 
 show_slice() {
@@ -155,10 +155,10 @@ $assessment_text
       authorize) out+="Authorizing lets $id ($class, score $score) start building."$'\n' ;;
       downgrade) out+="$note"$'\n'"Accepting drops $id's controls to $class."$'\n' ;;
       merge)
-        diff=$(git -C "$root" diff "$base...slice/$id" -- . ':(exclude)vault')
+        diff=$(git -C "$root" diff "$base...slice/$id" -- . ':(exclude)tbv')
         n=$(printf '%s\n' "$diff" | wc -l | tr -d ' ')
         out+="--- diff of slice/$id against $base ($n lines) ---
-$(git -C "$root" diff --stat "$base...slice/$id" -- . ':(exclude)vault')
+$(git -C "$root" diff --stat "$base...slice/$id" -- . ':(exclude)tbv')
 "
         if [ "$n" -gt "$max_lines" ]; then
           out+="The diff is $n lines, more than chat shows ($max_lines). Review and approve it with $terminal in your own terminal."$'\n\n'
@@ -181,7 +181,7 @@ decide_slice() {
     [ -n "$kind" ] || continue
     c=$(code_of "$kind" "$hash" "$patch")
     [ "$c" = "$code" ] || continue
-    if [ "$kind" = merge ] && [ "$(git -C "$root" diff "$base...slice/$id" -- . ':(exclude)vault' | wc -l | tr -d ' ')" -gt "$max_lines" ]; then
+    if [ "$kind" = merge ] && [ "$(git -C "$root" diff "$base...slice/$id" -- . ':(exclude)tbv' | wc -l | tr -d ' ')" -gt "$max_lines" ]; then
       refuse "the diff of slice/$id is too long to approve from chat. Run $terminal in your own terminal."
     fi
     record "$(risk_entry "$id" "$kind" "$decision" "$([ "$patch" = - ] || printf '%s' "$patch")" | jq -c '. + {via: "chat"}')"
@@ -218,12 +218,12 @@ if [ -z "$target" ]; then
 fi
 explicit=1
 case "$target" in
-  vault/ui/*/contract.md)
+  tbv/ui/*/contract.md)
     [ -n "$code" ] && decide_ui "$target" "$decision"
     show_ui "$target" ;;
-  vault/*|*/*) refuse "name a slice ID or vault/ui/<feature>/contract.md" ;;
+  tbv/*|*/*) refuse "name a slice ID or tbv/ui/<feature>/contract.md" ;;
 esac
-slice_known "$target" || refuse "slice $target is not in vault/task-tree.json"
+slice_known "$target" || refuse "slice $target is not in tbv/task-tree.json"
 assessment "$target" 2>/dev/null || refuse "$target has no recorded risk assessment yet"
 [ -n "$code" ] && decide_slice "$target" "$decision"
 show_slice "$target"

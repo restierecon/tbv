@@ -3,12 +3,12 @@
 . "$(dirname "$0")/../../tests/live.sh"
 
 
-printf "%s\n" "# Demo" "## Gate" "- gate.test: true" "- gate.test.focus: sh" > "$DEMO/vault/project.md"
+printf "%s\n" "# Demo" "## Gate" "- gate.test: true" "- gate.test.focus: sh" > "$DEMO/tbv/project.md"
 jq ".slices += [{id: \"C001\", feature: \"demo\", title: \"Shopper can keep a cart\", so_that: \"my picks survive\", status: \"todo\", depends_on: [], auditor_triggers: [],
   acceptance_criteria: [\"the cart file exists\"], verify: \"gate.sh\", retry_count: 0, contract: {tests: [\"tests/cart_test.sh\"], budget: 5},
   risk: {dimensions: {blast_radius: 1, reversibility: 1, security: 0, complexity: 1, uncertainty: 1}, rationale: \"one file\", hazards: [],
-         scope: {change: \"add a file\", files: [\"src/*\", \"tests/*\"], unchanged: [], regressions: []}, rollback: \"revert\"}}]" "$DEMO/vault/task-tree.json" > "$DEMO/t.json"
-mv "$DEMO/t.json" "$DEMO/vault/task-tree.json"
+         scope: {change: \"add a file\", files: [\"src/*\", \"tests/*\"], unchanged: [], regressions: []}, rollback: \"revert\"}}]" "$DEMO/tbv/task-tree.json" > "$DEMO/t.json"
+mv "$DEMO/t.json" "$DEMO/tbv/task-tree.json"
 git -C "$DEMO" add -A && git -C "$DEMO" commit -q -m "adopt C001"
 git -C "$DEMO" checkout -q -b slice/C001
 mkdir -p "$DEMO/tests" "$DEMO/src"

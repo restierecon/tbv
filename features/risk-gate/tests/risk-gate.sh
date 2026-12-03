@@ -79,12 +79,12 @@ done
 
 echo "== risk-gate.sh — thresholds come from a human-only policy file =="
 rrepo=$(make_repo)
-echo '{"thresholds": {"moderate": 20}}' > "$rrepo/vault/risk-policy.json"
+echo '{"thresholds": {"moderate": 20}}' > "$rrepo/tbv/risk-policy.json"
 got=$(cd "$rrepo" && "$RISK_GATE" score <<<"$(risk_slice S103 "$(dims 0 0 0 2 4)")" | sed -n 's/^RISK: [^ ]* class=\([a-z]*\) score=\([0-9]*\).*/\1 \2/p')
-if [ "$got" = "moderate 20" ]; then ok "vault/risk-policy.json moves a threshold"; else bad "vault/risk-policy.json moves a threshold" "$got"; fi
+if [ "$got" = "moderate 20" ]; then ok "tbv/risk-policy.json moves a threshold"; else bad "tbv/risk-policy.json moves a threshold" "$got"; fi
 for policy in '{"thresholds": {"moderate": 50}}@@thresholds that do not rise' \
               '{"weights": {"blast_radius": 50}}@@weights that do not add to 100' 'nope@@a policy that is not JSON'; do
-  printf '%s' "${policy%@@*}" > "$rrepo/vault/risk-policy.json"
+  printf '%s' "${policy%@@*}" > "$rrepo/tbv/risk-policy.json"
   status=0; (cd "$rrepo" && "$RISK_GATE" score <<<"$low" >/dev/null 2>&1) || status=$?
   if [ "$status" -eq 2 ]; then ok "fails closed on ${policy#*@@}"; else bad "fails closed on ${policy#*@@}" "exit $status"; fi
 done
@@ -108,15 +108,15 @@ else
   bad "session-start lists slices the risk gate is holding" "$out"
 fi
 rg "$repo" assess S001 >/dev/null; rg "$repo" assess S002 >/dev/null; rg "$repo" assess S003 >/dev/null
-if tail -3 "$repo/vault/log.jsonl" | jq -se 'map(.event == "risk" and (.score | type) == "number" and (.hash | length) == 12) | all' >/dev/null \
-   && tail -3 "$repo/vault/log.jsonl" | jq -se 'map(.verdict) == ["low", "high", "critical"]' >/dev/null; then
+if tail -3 "$repo/tbv/log.jsonl" | jq -se 'map(.event == "risk" and (.score | type) == "number" and (.hash | length) == 12) | all' >/dev/null \
+   && tail -3 "$repo/tbv/log.jsonl" | jq -se 'map(.verdict) == ["low", "high", "critical"]' >/dev/null; then
   ok "assess records score, class and assessment hash in log.jsonl"
 else
-  bad "assess records score, class and assessment hash in log.jsonl" "$(tail -3 "$repo/vault/log.jsonl")"
+  bad "assess records score, class and assessment hash in log.jsonl" "$(tail -3 "$repo/tbv/log.jsonl")"
 fi
-before=$(wc -l < "$repo/vault/log.jsonl")
+before=$(wc -l < "$repo/tbv/log.jsonl")
 rg "$repo" assess S001 >/dev/null
-if [ "$(wc -l < "$repo/vault/log.jsonl")" -eq "$before" ]; then ok "re-assessing an unchanged slice records nothing new"; else bad "re-assessing an unchanged slice records nothing new" "grew"; fi
+if [ "$(wc -l < "$repo/tbv/log.jsonl")" -eq "$before" ]; then ok "re-assessing an unchanged slice records nothing new"; else bad "re-assessing an unchanged slice records nothing new" "grew"; fi
 status=0; out=$(rg "$repo" assess S004) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "no risk assessment"; then ok "a slice without an assessment can't be recorded"; else bad "a slice without an assessment can't be recorded" "$out"; fi
 expect_block "a builder for a slice with no assessment is blocked" spawn_in "$repo" "$(brief S004 low)"
@@ -237,7 +237,7 @@ status=0; out=$(rg "$repo" check S003 build) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "denied by human@test"; then ok "a denied authorization keeps a critical slice stopped"; else bad "a denied authorization keeps a critical slice stopped" "$out"; fi
 seed_approval "$repo" S003 authorize approve "$(hash_in "$repo" S003)"
 expect_allow "a human authorization bound to the assessment lets a critical builder start" spawn_in "$repo" "$(brief S003 critical)"
-printf '# P\n## Gate\n- gate.test: true\nAutonomy: full\n' > "$repo/vault/project.md"
+printf '# P\n## Gate\n- gate.test: true\nAutonomy: full\n' > "$repo/tbv/project.md"
 git -C "$repo" commit -q -am "dial up"
 
 echo "== risk-gate.sh — merges need every control the class requires =="
@@ -254,8 +254,8 @@ expect_block "a logged gate PASS with no gate.sh receipt behind it blocks the me
 seed_receipt "$repo" "$P1" FAIL
 expect_block "a logged gate PASS blocks the merge when the last full gate at that patch_id failed" guard_in "$repo" 'git merge --squash slice/S001'
 seed_receipt "$repo" "$P1"
-cp "$repo/vault/project.md" "$repo/project.bak"
-echo '- gate.ci: grep -qx {sha} ci-green.txt' >> "$repo/vault/project.md"
+cp "$repo/tbv/project.md" "$repo/project.bak"
+echo '- gate.ci: grep -qx {sha} ci-green.txt' >> "$repo/tbv/project.md"
 : > "$repo/ci-green.txt"
 status=0; out=$(rg "$repo" check S001 merge) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "^ci: gate.ci did not report every job green at slice/S001" && echo "$out" | grep -q "missing: ci"; then
@@ -267,7 +267,7 @@ git -C "$repo" rev-parse slice/S001 > "$repo/ci-green.txt"
 status=0; out=$(rg "$repo" check S001 merge) || status=$?
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "done: .*ci"; then ok "gate.ci gets the slice tip's full sha as {sha} and a green report lets it merge"; else bad "gate.ci gets the slice tip's full sha as {sha} and a green report lets it merge" "exit $status: $out"; fi
 echo '- gate.ci: none' >> "$repo/project.bak"
-cp "$repo/project.bak" "$repo/vault/project.md"
+cp "$repo/project.bak" "$repo/tbv/project.md"
 status=0; out=$(rg "$repo" check S001 merge) || status=$?
 if [ "$status" -eq 0 ] && ! echo "$out" | grep -q "ci"; then ok "gate.ci: none, as the grill records it for a project with no remote CI, adds no control"; else bad "gate.ci: none, as the grill records it for a project with no remote CI, adds no control" "exit $status: $out"; fi
 rm -f "$repo/project.bak" "$repo/ci-green.txt"
@@ -283,7 +283,7 @@ same_second PASS 2099-01-01T00:00:00Z
 expect_allow "a PASS repeated in the same second after a FAIL still counts (identical lines are not collapsed)" guard_in "$repo" 'git merge --squash slice/S001'
 wt=$(mktemp -d) && rmdir "$wt"
 git -C "$repo" worktree add -q "$wt" slice/S001
-jq -cn --arg p "$P1" '{ts: "2099-01-01T00:00:01Z", slice: "S001", event: "gate", verdict: "FAIL", patch_id: $p}' >> "$wt/vault/log.jsonl"
+jq -cn --arg p "$P1" '{ts: "2099-01-01T00:00:01Z", slice: "S001", event: "gate", verdict: "FAIL", patch_id: $p}' >> "$wt/tbv/log.jsonl"
 git -C "$wt" commit -q -am "log a FAIL on the slice branch"
 git -C "$repo" worktree remove --force "$wt"
 expect_block "a verdict committed only on the slice branch still counts at merge" guard_in "$repo" 'git merge --squash slice/S001'
@@ -318,11 +318,11 @@ slice_change "$repo" S002 "sneaky extra line"
 expect_block "a human approval is bound to the patch_id it saw" guard_in "$repo" 'git merge --squash slice/S002'
 git -C "$repo" branch -q -f slice/S002 "slice/S002~1"
 expect_allow "the approved patch_id merges again" guard_in "$repo" 'git merge --squash slice/S002'
-printf '# P\n## Gate\n- gate.test: true\n' > "$repo/vault/project.md"
+printf '# P\n## Gate\n- gate.test: true\n' > "$repo/tbv/project.md"
 seed_approval "$repo" S002 merge deny "$H2" "$P2"
 status=0; out=$(rg "$repo" check S002 merge) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "deep-tests: configure gate.mutation"; then ok "elevated+ needs deep tests: gate.mutation, live-verified, or a human"; else bad "elevated+ needs deep tests: gate.mutation, live-verified, or a human" "$out"; fi
-printf '# P\n## Gate\n- gate.test: true\n- gate.mutation: echo no-mutants\n' > "$repo/vault/project.md"
+printf '# P\n## Gate\n- gate.test: true\n- gate.mutation: echo no-mutants\n' > "$repo/tbv/project.md"
 out=$(rg "$repo" check S002 merge)
 if echo "$out" | grep -q "done: .*deep-tests"; then ok "gate.mutation in the full gate satisfies deep tests"; else bad "gate.mutation in the full gate satisfies deep tests" "$out"; fi
 
@@ -350,13 +350,13 @@ for c in 'git checkout -b slice/S004' 'git checkout -b slice/S004 main' 'git reb
          'git worktree add .worktrees/S004 -b slice/S004 main' 'git merge main'; do
   expect_allow "leaves alone: $c" guard_in "$repo" "$c"
 done
-nrepo=$(make_repo); rm -rf "$nrepo/vault"
-expect_allow "a project without a vault keeps merging as before" guard_in "$nrepo" 'git merge --squash slice/S001'
+nrepo=$(make_repo); rm -rf "$nrepo/tbv"
+expect_allow "a project without tbv/ keeps merging as before" guard_in "$nrepo" 'git merge --squash slice/S001'
 rm -rf "$nrepo"
 
 echo "== risk-gate.sh — scope expansion forces reassessment =="
 git -C "$repo" checkout -q -b slice/S005 main
-jq --argjson s "$(jq -c '.id = "S005"' <<<"$LOW")" '.slices += [$s]' "$repo/vault/task-tree.json" > "$repo/t.json" && mv "$repo/t.json" "$repo/vault/task-tree.json"
+jq --argjson s "$(jq -c '.id = "S005"' <<<"$LOW")" '.slices += [$s]' "$repo/tbv/task-tree.json" > "$repo/t.json" && mv "$repo/t.json" "$repo/tbv/task-tree.json"
 rg "$repo" assess S005 >/dev/null
 echo "in scope" >> "$repo/src/app.txt"
 git -C "$repo" add src && git -C "$repo" commit -q -m "in scope"
@@ -380,18 +380,18 @@ lg "$repo" S005 gate PASS --patch-id "$P5"; lg "$repo" S005 reviewer APPROVED --
 status=0; out=$(rg "$repo" check S005 merge) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "scope expanded beyond risk.scope.files: db/migrate.sql"; then ok "an out-of-scope diff can't merge, whatever its verdicts"; else bad "an out-of-scope diff can't merge, whatever its verdicts" "$out"; fi
 jq '(.slices[] | select(.id == "S005") | .risk) |= (.scope.files += ["db/*"] | .hazards = ["schema-migration"] | .dimensions.reversibility = 3)' \
-  "$repo/vault/task-tree.json" > "$repo/t.json" && mv "$repo/t.json" "$repo/vault/task-tree.json"
+  "$repo/tbv/task-tree.json" > "$repo/t.json" && mv "$repo/t.json" "$repo/tbv/task-tree.json"
 status=0; out=$(rg "$repo" check S005 build) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "changed since it was recorded"; then ok "a widened scope blocks progress until it is reassessed"; else bad "a widened scope blocks progress until it is reassessed" "$out"; fi
 rg "$repo" assess S005 >/dev/null
-if tail -1 "$repo/vault/log.jsonl" | jq -e '.event == "risk" and .verdict == "elevated" and (.categories | index("risk-underestimate"))
+if tail -1 "$repo/tbv/log.jsonl" | jq -e '.event == "risk" and .verdict == "elevated" and (.categories | index("risk-underestimate"))
      and any(.signals[]; startswith("reassessed from low"))' >/dev/null; then
   ok "reassessment that raises the class is logged as a risk-underestimate"
 else
-  bad "reassessment that raises the class is logged as a risk-underestimate" "$(tail -1 "$repo/vault/log.jsonl")"
+  bad "reassessment that raises the class is logged as a risk-underestimate" "$(tail -1 "$repo/tbv/log.jsonl")"
 fi
 jq '(.slices[] | select(.id == "S005") | .risk) |= (.hazards = [] | .ruled_out = {"schema-migration": "fixture"} | .dimensions.reversibility = 0)' \
-  "$repo/vault/task-tree.json" > "$repo/t.json" && mv "$repo/t.json" "$repo/vault/task-tree.json"
+  "$repo/tbv/task-tree.json" > "$repo/t.json" && mv "$repo/t.json" "$repo/tbv/task-tree.json"
 rg "$repo" assess S005 >/dev/null
 out=$(rg "$repo" check S005 build)
 if echo "$out" | grep -q "^RISK: PASS build S005 class=elevated" && echo "$out" | grep -q "reassessed down from elevated to low" \
@@ -405,27 +405,27 @@ seed_approval "$repo" S005 downgrade approve "$(hash_in "$repo" S005)"
 if rg "$repo" check S005 build | grep -q "^RISK: PASS build S005 class=low"; then ok "a human downgrade approval accepts the lower class"; else bad "a human downgrade approval accepts the lower class" "$(rg "$repo" check S005 build)"; fi
 
 echo "== risk-gate.sh — the record is append-only and human approvals are human-only =="
-head -1 "$repo/vault/log.jsonl" > "$repo/l" && git -C "$repo" add -A >/dev/null && git -C "$repo" commit -q -m "log" && cp "$repo/l" "$repo/vault/log.jsonl"
+head -1 "$repo/tbv/log.jsonl" > "$repo/l" && git -C "$repo" add -A >/dev/null && git -C "$repo" commit -q -m "log" && cp "$repo/l" "$repo/tbv/log.jsonl"
 status=0; out=$(rg "$repo" check S001 build) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "append-only"; then ok "a rewritten log.jsonl fails the risk gate"; else bad "a rewritten log.jsonl fails the risk gate" "$out"; fi
 crlf=$(mktemp -d)
 git -C "$crlf" init -q -b main && git -C "$crlf" config user.email t@t && git -C "$crlf" config user.name t
-mkdir -p "$crlf/vault" && printf '{"a":1}\n' > "$crlf/vault/log.jsonl" && jq -n --argjson s "$LOW" '{slices: [$s]}' > "$crlf/vault/task-tree.json"
+mkdir -p "$crlf/tbv" && printf '{"a":1}\n' > "$crlf/tbv/log.jsonl" && jq -n --argjson s "$LOW" '{slices: [$s]}' > "$crlf/tbv/task-tree.json"
 git -C "$crlf" add -A && git -C "$crlf" commit -q -m init
-git -C "$crlf" checkout -q -b other && echo '{"b":2}' >> "$crlf/vault/log.jsonl" && git -C "$crlf" commit -q -am more
+git -C "$crlf" checkout -q -b other && echo '{"b":2}' >> "$crlf/tbv/log.jsonl" && git -C "$crlf" commit -q -am more
 git -C "$crlf" config core.autocrlf true && git -C "$crlf" checkout -q main
 out=$(rg "$crlf" check S001 build)
-if od -c "$crlf/vault/log.jsonl" | grep -q '\\r' && echo "$out" | grep -q "no recorded risk assessment" && ! echo "$out" | grep -q "append-only"; then
+if od -c "$crlf/tbv/log.jsonl" | grep -q '\\r' && echo "$out" | grep -q "no recorded risk assessment" && ! echo "$out" | grep -q "append-only"; then
   ok "a log.jsonl that git checked out with CRLF (core.autocrlf) still counts as unchanged"
 else
-  bad "a log.jsonl that git checked out with CRLF (core.autocrlf) still counts as unchanged" "$(od -c "$crlf/vault/log.jsonl" | head -2) / $out"
+  bad "a log.jsonl that git checked out with CRLF (core.autocrlf) still counts as unchanged" "$(od -c "$crlf/tbv/log.jsonl" | head -2) / $out"
 fi
-printf '{"a":2}\r\n' > "$crlf/vault/log.jsonl"
+printf '{"a":2}\r\n' > "$crlf/tbv/log.jsonl"
 out=$(rg "$crlf" check S001 build)
 if echo "$out" | grep -q "append-only"; then ok "a rewritten line still fails the append-only check under CRLF"; else bad "a rewritten line still fails the append-only check under CRLF" "$out"; fi
 rm -rf "$crlf"
-git -C "$repo" checkout -q -- vault/log.jsonl
-expect_block "the Director can't Write the risk policy"        guard_file Write 'vault/risk-policy.json'
+git -C "$repo" checkout -q -- tbv/log.jsonl
+expect_block "the Director can't Write the risk policy"        guard_file Write 'tbv/risk-policy.json'
 expect_block "the Director can't Edit the approvals ledger"    guard_file Edit '/repo/.git/tbv/approvals.jsonl'
 expect_block "a subagent can't Write the approvals ledger"     guard_file Write '.git/tbv/approvals.jsonl' builder
 expect_allow "anyone may read the approvals ledger"            guard_file Read '.git/tbv/approvals.jsonl'
@@ -434,19 +434,19 @@ expect_block "the Director can't run approve.sh"               guard_in "$repo" 
 expect_block "the Director can't run tbv approve"              guard_in "$repo" "\$HOME/.tbv/scripts/tbv approve S001"
 expect_block "the Director can't run tbv approve after a cd"   guard_in "$repo" 'cd /tmp;tbv approve'
 expect_block "the Director can't fake a pty for tbv approve"   guard_in "$repo" 'script -qc "tbv approve S001" /dev/null'
-expect_block "the Director can't run tbv approve on a UI"      guard_in "$repo" 'bash ~/.tbv/scripts/tbv "approve" vault/ui/cart/contract.md'
+expect_block "the Director can't run tbv approve on a UI"      guard_in "$repo" 'bash ~/.tbv/scripts/tbv "approve" tbv/ui/cart/contract.md'
 expect_allow "the Director runs tbv version"                   guard_in "$repo" "\$HOME/.tbv/scripts/tbv version"
-expect_allow "the Director may run the read-only ui-approval.sh check" guard_in "$repo" 'scripts/ui-approval.sh check vault/ui/cart/contract.md'
-expect_block "the Director can't re-snapshot human-only files" guard_in "$repo" 'scripts/vault-guard.sh --human-snapshot'
-expect_block "the Director can't overwrite the policy in shell" guard_in "$repo" 'printf x > vault/risk-policy.json'
-expect_allow "the Director may commit the policy a human edited" guard_in "$repo" 'git add vault/risk-policy.json && git commit -m "chore: risk policy"'
+expect_allow "the Director may run the read-only ui-approval.sh check" guard_in "$repo" 'scripts/ui-approval.sh check tbv/ui/cart/contract.md'
+expect_block "the Director can't re-snapshot human-only files" guard_in "$repo" 'scripts/tbv-guard.sh --human-snapshot'
+expect_block "the Director can't overwrite the policy in shell" guard_in "$repo" 'printf x > tbv/risk-policy.json'
+expect_allow "the Director may commit the policy a human edited" guard_in "$repo" 'git add tbv/risk-policy.json && git commit -m "chore: risk policy"'
 expect_allow "the Director may read the ledger in shell"        guard_in "$repo" 'jq . .git/tbv/approvals.jsonl'
-expect_block "a dot segment doesn't hide the risk policy from Write" guard_file Write 'vault/./risk-policy.json'
+expect_block "a dot segment doesn't hide the risk policy from Write" guard_file Write 'tbv/./risk-policy.json'
 expect_block "a doubled slash doesn't hide the ledger from Edit"   guard_file Edit '/repo/.git//tbv/approvals.jsonl'
 expect_block "a .. detour doesn't hide the ledger from Write"      guard_file Write '/repo/.git/hooks/../tbv/approvals.jsonl'
-expect_block "vault-guard's snapshot store is human-only"          guard_file Write '/repo/.git/skeletoncrew-vault-guard/vault_risk-policy.json'
+expect_block "tbv-guard's snapshot store is human-only"          guard_file Write '/repo/.git/tbv-guard-state/tbv_risk-policy.json'
 expect_block "a Windows path with backslashes doesn't hide the ledger from Write" guard_file Write 'C:\repo\.git\tbv\approvals.jsonl'
-expect_block "a Windows path with backslashes doesn't hide the risk policy from Edit" guard_file Edit 'C:\Repo\Vault\Risk-Policy.json'
+expect_block "a Windows path with backslashes doesn't hide the risk policy from Edit" guard_file Edit 'C:\Repo\Tbv\Risk-Policy.json'
 expect_block "a Windows path with backslashes doesn't hide a .env from Read" guard_file Read 'C:\proj\.env'
 expect_block "a Windows path with backslashes doesn't hide secrets/ from Write" guard_file Write 'C:\proj\secrets\key.txt'
 expect_allow "an ordinary Windows path is still writable"       guard_file Write 'C:\proj\src\app.py'
@@ -465,22 +465,22 @@ fi
 rm -rf "$repo/gl"
 expect_block "a glob doesn't hide the ledger from shell"           guard_in "$repo" 'echo x >> .git/tb*/approvals?jsonl'
 expect_block "a cd into .git doesn't hide the ledger"              guard_in "$repo" 'cd .git && cd tb* && tee -a app*'
-expect_block "the snapshot store is human-only in shell"           guard_in "$repo" 'cp forged .git/skeletoncrew-vault-guard/x'
+expect_block "the snapshot store is human-only in shell"           guard_in "$repo" 'cp forged .git/tbv-guard-state/x'
 expect_block "a glob doesn't hide approve.sh"                      guard_in "$repo" "$ROOT/scripts/appro*.sh S001"
 expect_block "an agent can't unset CLAUDECODE"                     guard_in "$repo" 'unset CLAUDECODE; true'
 expect_block "an agent can't scrub its environment"                guard_in "$repo" 'env -i PATH=/usr/bin bash run.sh'
 expect_block "an agent can't open a pty from python"               guard_in "$repo" 'python3 -c "import pty; pty.spawn([\"sh\"])"'
 expect_block "an agent can't wrap a command in unbuffer"           guard_in "$repo" 'unbuffer sh run.sh'
-expect_block "a subagent can't write vault/ through a glob"        guard_in "$repo" 'echo x > vau?t/task-tree.json' builder
+expect_block "a subagent can't write tbv/ through a glob"        guard_in "$repo" 'echo x > vau?t/task-tree.json' builder
 expect_allow "globs into the ledger are fine for reading"          guard_in "$repo" 'jq . .git/t*/a*'
 expect_allow "a glob that can't reach a human-only file is fine"   guard_in "$repo" 'prettier --write *.json src/*.json'
 expect_allow "copying build output with a glob is fine"            guard_in "$repo" 'mkdir -p build && cp -r dist/* build/'
 expect_block "a subagent can't run risk-gate.sh"                guard_in "$repo" 'scripts/risk-gate.sh assess S001' builder
 expect_allow "a subagent may read risk-gate.sh"                 guard_in "$repo" 'grep -n scope scripts/risk-gate.sh' builder
 expect_allow "the Director runs risk-gate.sh"                   guard_in "$repo" 'scripts/risk-gate.sh assess S001'
-nrepo=$(make_repo); rm -rf "$nrepo/vault"
-expect_allow "outside a vault project, editing the risk-gate scripts is ordinary work" guard_in "$nrepo" 'shellcheck scripts/vault-guard.sh scripts/approve.sh'
-expect_allow "outside a vault project, a subagent may run risk-gate.sh's tests" guard_in "$nrepo" 'bash -n scripts/risk-gate.sh' builder
+nrepo=$(make_repo); rm -rf "$nrepo/tbv"
+expect_allow "outside a TBV project, editing the risk-gate scripts is ordinary work" guard_in "$nrepo" 'shellcheck scripts/tbv-guard.sh scripts/approve.sh'
+expect_allow "outside a TBV project, a subagent may run risk-gate.sh's tests" guard_in "$nrepo" 'bash -n scripts/risk-gate.sh' builder
 rm -rf "$nrepo"
 status=0; out=$(cd "$repo" && CLAUDECODE=1 "$APPROVE" S002 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "agent's shell"; then ok "tbv approve refuses inside an agent's shell"; else bad "tbv approve refuses inside an agent's shell" "exit $status: $out"; fi
@@ -503,8 +503,8 @@ else
   bad "tbv approve refuses piped input and writes nothing" "exit $status: $out"
 fi
 if ! under_claude && command -v python3 >/dev/null 2>&1 && python3 -c 'import os, pty; os.forkpty' >/dev/null 2>&1; then
-  printf '# P\n## Gate\n- gate.test: true\n- gate.mutation: echo no-mutants\n' > "$repo/vault/project.md"
-  mkdir -p "$repo/vault/ui/demo" && printf '# Demo\n' > "$repo/vault/ui/demo/contract.md"
+  printf '# P\n## Gate\n- gate.test: true\n- gate.mutation: echo no-mutants\n' > "$repo/tbv/project.md"
+  mkdir -p "$repo/tbv/ui/demo" && printf '# Demo\n' > "$repo/tbv/ui/demo/contract.md"
   lines_before=$(wc -l < "$repo/.git/tbv/approvals.jsonl")
   status=0; out=$(cd "$repo" && pty_run "s" env -u CLAUDECODE TBV_DIFF_PAGER=cat "$ROOT/scripts/tbv" approve 2>&1) || status=$?
   if [ "$status" -eq 0 ] && echo "$out" | grep -q "=== UI demo" && ! echo "$out" | grep -q "=== S002 · merge ===" \
@@ -513,7 +513,7 @@ if ! under_claude && command -v python3 >/dev/null 2>&1 && python3 -c 'import os
   else
     bad "tbv approve with no argument lists what waits on a human, leaves out an already-denied merge, and skipping records nothing" "exit $status: $(echo "$out" | tail -5)"
   fi
-  rm -rf "$repo/vault/ui"
+  rm -rf "$repo/tbv/ui"
   status=0; out=$(cd "$repo" && pty_run "n" env -u CLAUDECODE TBV_DIFF_PAGER=cat "$APPROVE" S002 2>&1) || status=$?
   if [ "$status" -eq 1 ] && tail -1 "$repo/.git/tbv/approvals.jsonl" | jq -e '.decision == "deny" and .approver == "test@test"' >/dev/null \
      && echo "$out" | grep -q -- "--- change brief ---" && echo "$out" | grep -q "^S002: " && echo "$out" | grep -q "diff --git" \
@@ -536,7 +536,7 @@ rm -rf "$repo"
 
 echo "== risk-gate.sh — calibration finds poor estimates, never loosens =="
 repo=$(make_repo)
-: > "$repo/vault/log.jsonl"
+: > "$repo/tbv/log.jsonl"
 lg "$repo" S010 risk low --score 15 --hash aaaaaaaaaaaa
 lg "$repo" S010 rollback REVERTED --category risk-underestimate --signal "broke checkout"
 lg "$repo" S011 risk moderate --score 30 --hash bbbbbbbbbbbb
@@ -547,7 +547,7 @@ lg "$repo" S012 risk elevated --score 45 --hash dddddddddddd --category risk-und
 out=$(rg "$repo" calibrate)
 if echo "$out" | grep -q "^CALIBRATION: 3 assessed slices" && echo "$out" | grep -q "UNDERESTIMATE?: S010 assessed low" \
    && echo "$out" | grep -q "UNDERESTIMATE?: S012 assessed low, reassessed elevated" && ! echo "$out" | grep -q "S011" \
-   && [ ! -e "$repo/vault/risk-policy.json" ]; then
+   && [ ! -e "$repo/tbv/risk-policy.json" ]; then
   ok "calibrate flags rollbacks and raised reassessments, and writes no policy"
 else
   bad "calibrate flags rollbacks and raised reassessments, and writes no policy" "$out"
@@ -600,16 +600,16 @@ if echo "$out" | grep -q "^scope PASS .*the diff touches auth (src/auth/login.tx
 else
   bad "the gate's scope step warns of the lift while the slice is still building" "$out"
 fi
-echo '{"diff_paths": {"auth": ""}}' > "$drepo/vault/risk-policy.json"
+echo '{"diff_paths": {"auth": ""}}' > "$drepo/tbv/risk-policy.json"
 if rg "$drepo" check D002 merge | grep -q "^NOTE: the diff raises"; then
   bad "a human can switch a diff rule off in the policy file" "$(rg "$drepo" check D002 merge)"
 else
   ok "a human can switch a diff rule off in the policy file"
 fi
-echo '{"diff_paths": {"auth": "("}}' > "$drepo/vault/risk-policy.json"
+echo '{"diff_paths": {"auth": "("}}' > "$drepo/tbv/risk-policy.json"
 status=0; out=$(rg "$drepo" check D002 merge) || status=$?
 if [ "$status" -eq 2 ] && echo "$out" | grep -q "must be valid regexes"; then ok "a broken diff rule fails closed"; else bad "a broken diff rule fails closed" "exit $status: $out"; fi
-echo '{"diff_lines": {"typo": "x"}}' > "$drepo/vault/risk-policy.json"
+echo '{"diff_lines": {"typo": "x"}}' > "$drepo/tbv/risk-policy.json"
 status=0; out=$(rg "$drepo" check D002 merge) || status=$?
 if [ "$status" -eq 2 ] && echo "$out" | grep -q "keys must be hazards"; then ok "a diff rule for an unknown hazard fails closed"; else bad "a diff rule for an unknown hazard fails closed" "exit $status: $out"; fi
 rm -rf "$drepo"

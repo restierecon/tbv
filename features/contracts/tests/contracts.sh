@@ -8,7 +8,7 @@ plan_with() { jq -n --argjson s "$(risk_slice S020 "$(dims 1 1 0 1 1)")" --argjs
 
 echo "== contract.sh — acceptance tests lock before the build and can't drift =="
 crepo=$(make_risk_repo "[]")
-printf '# P\n## Gate\n- gate.test: true\n- gate.test.focus: sh\n' > "$crepo/vault/project.md"
+printf '# P\n## Gate\n- gate.test: true\n- gate.test.focus: sh\n' > "$crepo/tbv/project.md"
 git -C "$crepo" commit -q -am "focus"
 add_slice "$crepo" "$(contract_slice C001 '{"tests": ["tests/cart_test.sh"], "budget": 5}')"
 git -C "$crepo" commit -q -am "adopt C001"
@@ -32,8 +32,8 @@ if [ "$status" -eq 2 ] && echo "$out" | grep -q "uncommitted changes in the cont
 git -C "$crepo" commit -q -am "test: cart file exists"
 status=0; out=$(ct "$crepo" lock C001) || status=$?
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "^CONTRACT: LOCKED C001 hash=[0-9a-f]\{12\} .*budget=5 red=confirmed revision=0" \
-   && jq -e '.slices[] | select(.id == "C001") | .contract.locked.red == "confirmed"' "$crepo/vault/task-tree.json" >/dev/null \
-   && tail -1 "$crepo/vault/log.jsonl" | jq -e '.event == "contract" and .verdict == "locked"' >/dev/null \
+   && jq -e '.slices[] | select(.id == "C001") | .contract.locked.red == "confirmed"' "$crepo/tbv/task-tree.json" >/dev/null \
+   && tail -1 "$crepo/tbv/log.jsonl" | jq -e '.event == "contract" and .verdict == "locked"' >/dev/null \
    && [ -z "$(git -C "$crepo" status --porcelain --untracked-files=no)" ]; then
   ok "lock confirms the tests are red, records the hash, logs it and commits — one call"
 else
@@ -81,7 +81,7 @@ printf 'test -f src/cart.txt\ntest -s src/cart.txt\n' > "$crepo/tests/cart_test.
 git -C "$crepo" commit -q -am "test: revise after a dispute"
 status=0; out=$(ct "$crepo" lock C001 --revise) || status=$?
 if [ "$status" -eq 0 ] && echo "$out" | grep -q "revision=1" && (cd "$crepo" && "$GATE" contract 2>&1) | grep -q "^contract PASS" \
-   && tail -1 "$crepo/vault/log.jsonl" | jq -e '.verdict == "revised"' >/dev/null; then
+   && tail -1 "$crepo/tbv/log.jsonl" | jq -e '.verdict == "revised"' >/dev/null; then
   ok "one revision after a dispute re-locks the contract and is logged"
 else
   bad "one revision after a dispute re-locks the contract and is logged" "exit $status: $out"
@@ -99,7 +99,7 @@ if rg "$crepo" check C001 merge | grep -q "^RISK: PASS merge C001"; then
 else
   bad "the merge check reads a lock committed on the slice branch" "$(rg "$crepo" check C001 merge)"
 fi
-git -C "$crepo" checkout -q -- vault 2>/dev/null
+git -C "$crepo" checkout -q -- tbv 2>/dev/null
 add_slice "$crepo" "$(contract_slice C002 '{"tests": ["tests/list_test.sh"], "budget": 50}')"
 add_slice "$crepo" "$(contract_slice C003 '"none: a docs-only slice"')"
 git -C "$crepo" commit -q -am "adopt C002 C003"

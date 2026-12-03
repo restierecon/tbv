@@ -18,7 +18,7 @@ brief that skips one never runs.
 | VERIFY | How done is proven: `gate.sh`, plus SHA and gate result line for reviewer/auditor. |
 | FORBIDDEN | Actions out of bounds for this slice (merging, force-push, new deps, ...). |
 | REPORT | Shape and size of the reply (e.g. the manifest's output format, ≤ 20 lines). |
-| STANDING | The numbered orders from `vault/standing-orders.md`, pasted verbatim. |
+| STANDING | The numbered orders from `tbv/standing-orders.md`, pasted verbatim. |
 
 STANDING is copied, never summarized or paraphrased. Orders are cross-slice rules
 that would otherwise exist only in the Director's head. If the file has no orders
@@ -33,10 +33,10 @@ ACCEPTANCE:
 1. <criterion>
 2. <criterion>
 VERIFY: ~/.tbv/scripts/gate.sh at your final commit; report the SHA.
-FORBIDDEN: merging, force-push, editing vault/task-tree.json, new deps without justification.
+FORBIDDEN: merging, force-push, editing tbv/task-tree.json, new deps without justification.
 REPORT: manifest output format, ≤ 20 lines.
 STANDING:
-1. <order 1 from vault/standing-orders.md, verbatim>
+1. <order 1 from tbv/standing-orders.md, verbatim>
 2. <order 2, verbatim>
 ```
 
@@ -54,7 +54,7 @@ When the slice has a locked contract, SCOPE says so: `locked contract: <contract
 — never edit; budget <n> changed lines outside them`, and pastes the tester's INTERFACE
 line.
 
-A builder brief in a project with vault/task-tree.json also starts with
+A builder brief in a project with tbv/task-tree.json also starts with
 `SLICE: <ID>`, the slice's id exactly as task-tree.json has it, and carries a
 `RISK: <class> — <scope.change>; unchanged: <...>; rollback: <...>` line whose class
 is the one `risk-gate.sh assess <ID>` printed. Before the spawn runs, guard.sh runs
@@ -71,7 +71,7 @@ slice's `auditor_triggers`:
 
 A slice whose `ui_contract` is set needs one more STANDING order, naming the skill and
 the exact contract path: `<n>. Load the frontend-ui-engineering skill and build to
-vault/ui/<feature-slug>/contract.md (prototype and screenshots beside it).` guard.sh
+tbv/ui/<feature-slug>/contract.md (prototype and screenshots beside it).` guard.sh
 refuses the spawn when the order is missing or `ui-approval.sh check` doesn't find a
 human approval of the folder as it is now — an unapproved design goes back to /grill,
 not to a builder.
@@ -82,6 +82,6 @@ GOAL: Shopper can share a saved cart
 RISK: elevated — share link opening a read-only cart; unchanged: cart ownership; rollback: revert, links stop resolving
 ...
 STANDING:
-1. <order 1 from vault/standing-orders.md, verbatim>
+1. <order 1 from tbv/standing-orders.md, verbatim>
 2. Load the harden-diff skill: this slice crosses data-access, user-input.
 ```

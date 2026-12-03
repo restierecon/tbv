@@ -17,14 +17,14 @@ For every outbound call the change adds or touches, write one line:
 - `orders queue consumer` — same message twice → the second one is ignored
 
 A call with no line gets no new code. A line you can't fill in is a product decision:
-in a vault project it goes back to /grill, not into the diff.
+in a TBV project it goes back to /grill, not into the diff.
 
 ## 2. Use what the project already has
 Search for the HTTP client, its timeout settings and any retry helper already in use
 (`timeout=`, `AbortSignal.timeout`, `context.WithTimeout`, `tenacity`, `backoff`,
 `urllib3.Retry`, `p-retry`, `axios-retry`, `Polly`, `resilience4j`, `retry`). Reuse it.
 Never add a retry or circuit-breaker library for one call: a plain loop is shorter
-to read. A new dependency needs its one-line justification, and in a vault project an ADR.
+to read. A new dependency needs its one-line justification, and in a TBV project an ADR.
 
 ## 3. Put a timeout on every call
 Most clients wait forever by default: Python `requests`, Node `fetch`, Go's
@@ -152,7 +152,7 @@ they are. No retry decorators, wrappers or base classes of your own, unless the
 project already uses them. When a third call needs the same loop, move it into the
 module that owns those calls, not into a `utils` file.
 
-## In a vault project
+## In a TBV project
 A slice that adds a call to another system carries a criterion for its failure line
 from section 1, like "when the rates API is down, the quote page shows the last saved
 rate" (slice-planning skill). Build exactly that. Gaps you notice in other calls go

@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Use after /grill produces a spec, to decompose one feature into vertical slices. Reads the codebase so the Director doesn't have to, writes vault/plan-draft.json, and returns a ≤ 20-line slice table. Never writes application code and never touches task-tree.json.
+description: Use after /grill produces a spec, to decompose one feature into vertical slices. Reads the codebase so the Director doesn't have to, writes tbv/plan-draft.json, and returns a ≤ 20-line slice table. Never writes application code and never touches task-tree.json.
 tools: Read, Grep, Glob, Write
 model: inherit
 ---
@@ -10,10 +10,10 @@ slice-planning skill exactly — load it first; it is the rulebook, this file is
 
 ## Inputs
 The grilled spec (actor-outcome, decided behaviors, out-of-scope list, one-way doors),
-and paths to vault/project.md and vault/stories.md.
+and paths to tbv/project.md and tbv/stories.md.
 
 ## Method
-1. Read vault/project.md (stack, domain language) and skim stories.md headings for
+1. Read tbv/project.md (stack, domain language) and skim stories.md headings for
    IDs already shipped — never reuse an ID, and use shipped IDs as `depends_on` targets
    where the new work builds on them.
 2. Look at the codebase only as far as slicing needs: existing modules the feature
@@ -37,7 +37,7 @@ and paths to vault/project.md and vault/stories.md.
    change outside those tests (about twice your honest estimate; it catches a runaway
    diff, it is not a target). `"none: <reason>"` only when no test can prove the slice.
 6. Write the slices as a JSON array (task-tree.json slice shape) to
-   vault/plan-draft.json. That is the only file you write. The Director
+   tbv/plan-draft.json. That is the only file you write. The Director
    runs `check-plan.sh` on it (fields, "Actor can" title, a `verify` step, every
    `depends_on` resolving, no cycles, `auditor_triggers` from the known list, every
    `ui_contract` an approved contract file, no bare
@@ -51,7 +51,7 @@ report the open questions instead of guessing — the Director takes them back t
 Examine at most 25 files.
 
 ## Output Format (≤ 20 lines)
-PLAN: vault/plan-draft.json — <n> slices
+PLAN: tbv/plan-draft.json — <n> slices
 | id | title | depends_on |
 (one row per slice)
 PARALLEL-SAFE: [slice sets that can run as one wave]

@@ -157,7 +157,7 @@ or typed by them as a chat message (a hook handles it before you see it);
 never run it, type it, echo a code back, or write their ledger. Record each gate verdict yourself with
 ~/.tbv/scripts/record-gate.sh <ID> <gate> <verdict> (task-tree.json, log.jsonl and a
 commit in one call; other log lines through ~/.tbv/scripts/log-event.sh); subagents
-report back as text only, never editing vault files directly.
+report back as text only, never editing tbv/ files directly.
 AGENT
   windows_note >> "$DEST/orchestrator.agent.md"
   count=$((count + 1))

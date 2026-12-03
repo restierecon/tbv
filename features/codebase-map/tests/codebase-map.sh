@@ -8,12 +8,12 @@ echo "== gate.sh — arch step (fitness rules from main) =="
 repo=$(arch_repo)
 git -C "$repo" add -A && git -C "$repo" commit -q -m app
 status=0; out=$(cd "$repo" && "$GATE" arch 2>&1) || status=$?
-if [ "$status" -eq 0 ] && echo "$out" | grep -q "^arch SKIP (no vault/architecture.json on main)"; then
+if [ "$status" -eq 0 ] && echo "$out" | grep -q "^arch SKIP (no tbv/architecture.json on main)"; then
   ok "arch skips without a rules file on main"
 else
   bad "arch skips without a rules file on main" "exit $status: $out"
 fi
-printf '{"forbid": [{"from": "app/domain/**", "to": "app/web/**", "why": "domain stays free of delivery"}]}\n' > "$repo/vault/architecture.json"
+printf '{"forbid": [{"from": "app/domain/**", "to": "app/web/**", "why": "domain stays free of delivery"}]}\n' > "$repo/tbv/architecture.json"
 git -C "$repo" add -A && git -C "$repo" commit -q -m rules
 git -C "$repo" checkout -q -b slice/S900
 printf 'from app.web import routes\n' >> "$repo/app/domain/order.py"
@@ -25,7 +25,7 @@ if [ "$status" -eq 1 ] && echo "$out" | grep -q "^arch FAIL" && echo "$out" | gr
 else
   bad "arch fails a forbidden import and the cycle it creates" "exit $status: $out"
 fi
-printf '{"forbid": []}\n' > "$repo/vault/architecture.json"
+printf '{"forbid": []}\n' > "$repo/tbv/architecture.json"
 git -C "$repo" commit -q -am "chore: relax rules on the branch"
 status=0; out=$(cd "$repo" && "$GATE" arch 2>&1) || status=$?
 if [ "$status" -eq 1 ] && echo "$out" | grep -q "must not depend on app/web"; then
@@ -104,7 +104,7 @@ echo "== codebase map wiring =="
 if grep -q 'codebase-graph.py impact --base main' "$ROOT/skills/blast-radius/SKILL.md"; then ok "blast-radius starts from the impact block"; else bad "blast-radius starts from the impact block" "missing"; fi
 if grep -q 'codebase-graph.py build' "$ROOT/skills/architecture-review/SKILL.md"; then ok "architecture-review builds the map first"; else bad "architecture-review builds the map first" "missing"; fi
 if grep -q '^DESIGN: complexity' "$ROOT/agents/reviewer.md"; then ok "reviewer reports a DESIGN line"; else bad "reviewer reports a DESIGN line" "missing"; fi
-if grep -q 'vault/architecture.json' "$ROOT/skills/grill/SKILL.md" && grep -q 'architecture.json' "$ROOT/PROTOCOL.md"; then ok "grill and protocol name the fitness rules file"; else bad "grill and protocol name the fitness rules file" "missing"; fi
+if grep -q 'tbv/architecture.json' "$ROOT/skills/grill/SKILL.md" && grep -q 'architecture.json' "$ROOT/PROTOCOL.md"; then ok "grill and protocol name the fitness rules file"; else bad "grill and protocol name the fitness rules file" "missing"; fi
 if [ -f "$ROOT/scripts/graph-viewer.html" ]; then ok "the install ships the graph viewer template"; else bad "the install ships the graph viewer template" "missing"; fi
 
 

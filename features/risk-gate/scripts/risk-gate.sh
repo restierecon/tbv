@@ -127,19 +127,19 @@ command -v jq >/dev/null 2>&1 || die "jq is required (brew install jq · winget 
 root="" common="" tree="" log="" ledger="" project=""
 if common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
   root=$(dirname "$common")
-  tree="$root/vault/task-tree.json"
-  log="$root/vault/log.jsonl"
+  tree="$root/tbv/task-tree.json"
+  log="$root/tbv/log.jsonl"
   ledger="$common/tbv/approvals.jsonl"
-  project="$root/vault/project.md"
+  project="$root/tbv/project.md"
 fi
 base="${GATE_BASE:-main}"
 here="$(cd "$(dirname "$0")" && pwd)"
 
 POLICY="$DEFAULT_POLICY"
 policy_note=""
-if [ -n "$root" ] && [ -f "$root/vault/risk-policy.json" ]; then
-  POLICY=$(jq -c --argjson d "$DEFAULT_POLICY" '$d * .' "$root/vault/risk-policy.json" 2>/dev/null) \
-    || die "vault/risk-policy.json is not a JSON object. Failing closed."
+if [ -n "$root" ] && [ -f "$root/tbv/risk-policy.json" ]; then
+  POLICY=$(jq -c --argjson d "$DEFAULT_POLICY" '$d * .' "$root/tbv/risk-policy.json" 2>/dev/null) \
+    || die "tbv/risk-policy.json is not a JSON object. Failing closed."
   policy_err=$(jq -r "$LIB"'
     def whole: type == "number" and . == floor;
     .thresholds as $t | .weights as $w
@@ -155,8 +155,8 @@ if [ -n "$root" ] && [ -f "$root/vault/risk-policy.json" ]; then
       elif ([.diff_paths[], .diff_lines[]] | all(.[]; type == "string" and (. as $p | try ("" | test($p) | true) catch false))) | not
         then "diff_paths and diff_lines values must be valid regexes, \"\" to switch one off"
       else empty end' <<<"$POLICY" 2>&1)
-  [ -z "$policy_err" ] || die "vault/risk-policy.json: $policy_err. Failing closed."
-  policy_note=" policy=vault/risk-policy.json"
+  [ -z "$policy_err" ] || die "tbv/risk-policy.json: $policy_err. Failing closed."
+  policy_note=" policy=tbv/risk-policy.json"
 fi
 
 jqlib() { local prog="$1"; shift; jq "$@" --argjson policy "$POLICY" "$LIB$prog"; }
@@ -167,8 +167,8 @@ hash_of() {
 
 require_tree() {
   [ -n "$root" ] || die "not inside a git repo"
-  [ -f "$tree" ] || die "no vault/task-tree.json — run /init-codebase"
-  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || die "vault/task-tree.json is not valid JSON. Failing closed."
+  [ -f "$tree" ] || die "no tbv/task-tree.json — run /init-codebase"
+  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || die "tbv/task-tree.json is not valid JSON. Failing closed."
 }
 
 slice_from() {
@@ -179,7 +179,7 @@ working_slice() { slice_from "$(cat "$tree")" "$1"; }
 
 branch_slice() {
   local content
-  content=$(git -C "$root" show "slice/$1:vault/task-tree.json" 2>/dev/null) || return 0
+  content=$(git -C "$root" show "slice/$1:tbv/task-tree.json" 2>/dev/null) || return 0
   slice_from "$content" "$1"
 }
 
@@ -190,7 +190,7 @@ assessment_of() { jqlib 'assess($policy)' -c <<<"$1"; }
 events_of() {
   {
     [ -f "$log" ] && awk '{ print "F " $0 }' "$log"
-    [ -n "${2:-}" ] && git -C "$root" show "$2:vault/log.jsonl" 2>/dev/null | awk '{ print "G " $0 }'
+    [ -n "${2:-}" ] && git -C "$root" show "$2:tbv/log.jsonl" 2>/dev/null | awk '{ print "G " $0 }'
   } | awk '{ line = substr($0, 3) } /^F / { kept[line]++; print line; next } ++extra[line] > kept[line] { print line }' \
     | jq -Rc --arg id "$1" 'fromjson? | select(type == "object" and .slice == $id)' | jq -sc 'sort_by(.ts // "")'
 }
@@ -237,7 +237,7 @@ ci_status() {
 out_of_scope() {
   local slice="$1" dir="$2" range="$3" globs=() g f hit
   while IFS= read -r g; do globs+=("$g"); done < <(jq -r '.risk.scope.files[]' <<<"$slice")
-  git -C "$dir" diff --name-only "$range" -- . ':(exclude)vault' ':(exclude)FEATURES.md' | while IFS= read -r f; do
+  git -C "$dir" diff --name-only "$range" -- . ':(exclude)tbv' ':(exclude)FEATURES.md' | while IFS= read -r f; do
     hit=0
     for g in "${globs[@]}"; do
       # shellcheck disable=SC2254
@@ -250,8 +250,8 @@ out_of_scope() {
 diff_hazards() {
   local dir="$1" range="$2" declared="$3" names added
   names=$(mktemp) && added=$(mktemp) || return 1
-  git -C "$dir" diff --name-only "$range" -- . ':(exclude)vault' > "$names"
-  git -C "$dir" diff -U0 "$range" -- . ':(exclude)vault' | grep '^+' | grep -v '^+++ ' | cut -c2-400 > "$added"
+  git -C "$dir" diff --name-only "$range" -- . ':(exclude)tbv' > "$names"
+  git -C "$dir" diff -U0 "$range" -- . ':(exclude)tbv' | grep '^+' | grep -v '^+++ ' | cut -c2-400 > "$added"
   jqlib 'diff_found($policy; $names | split("\n") | map(select(length > 0)); $added | split("\n"))
          | map(select(.hazard as $h | $declared | index($h) | not))' \
     -n -c --rawfile names "$names" --rawfile added "$added" --argjson declared "$declared"
@@ -316,7 +316,7 @@ cmd_show() {
   local slice found
   require_tree
   slice=$(working_slice "$1")
-  [ -n "$slice" ] || die "slice $1 is not in vault/task-tree.json"
+  [ -n "$slice" ] || die "slice $1 is not in tbv/task-tree.json"
   found=$(problems_of "$slice")
   [ -z "$found" ] || { echo "$found" | head -18; echo "RISK: INVALID"; exit 1; }
   summary "$slice" "$(hash_of "$slice")"
@@ -326,7 +326,7 @@ cmd_assess() {
   local id="$1" slice found hash a class score prev lifted args=()
   require_tree
   slice=$(working_slice "$id")
-  [ -n "$slice" ] || die "slice $id is not in vault/task-tree.json"
+  [ -n "$slice" ] || die "slice $id is not in tbv/task-tree.json"
   found=$(problems_of "$slice")
   if [ -n "$found" ]; then
     echo "$found" | head -18
@@ -340,7 +340,7 @@ cmd_assess() {
   prev=$(events_of "$id" | jq -c '[.[] | select(.event == "risk")] | last // empty')
   if [ -n "$prev" ] && [ "$(jq -r '.hash // ""' <<<"$prev")" = "$hash" ]; then
     summary "$slice" "$hash"
-    echo "RECORDED: already in vault/log.jsonl"
+    echo "RECORDED: already in tbv/log.jsonl"
     return 0
   fi
   args=("$id" risk "$class" --score "$score" --hash "$hash" --signal "$(jq -r .risk.rationale <<<"$slice")")
@@ -352,9 +352,9 @@ cmd_assess() {
       args+=(--category risk-underestimate)
     fi
   fi
-  "$here/log-event.sh" "${args[@]}" || die "could not record the assessment in vault/log.jsonl"
+  "$here/log-event.sh" "${args[@]}" || die "could not record the assessment in tbv/log.jsonl"
   summary "$slice" "$hash"
-  echo "RECORDED: risk event in vault/log.jsonl"
+  echo "RECORDED: risk event in tbv/log.jsonl"
 }
 
 joined() {
@@ -415,11 +415,11 @@ cmd_check() {
   local eclass max_recorded downgrade triggers controls patch="" scope_out lines
   [ -n "$root" ] || die "not inside a git repo"
   if [ ! -f "$tree" ]; then
-    echo "RISK: SKIP $stage $id (no vault/task-tree.json)"
+    echo "RISK: SKIP $stage $id (no tbv/task-tree.json)"
     return 0
   fi
-  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || die "vault/task-tree.json is not valid JSON. Failing closed."
-  append_only vault/log.jsonl || fails+=("vault/log.jsonl no longer starts with its committed content — the log is append-only")
+  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || die "tbv/task-tree.json is not valid JSON. Failing closed."
+  append_only tbv/log.jsonl || fails+=("tbv/log.jsonl no longer starts with its committed content — the log is append-only")
 
   local ref=""
   [ "$stage" = merge ] && ref="slice/$id"
@@ -433,7 +433,7 @@ cmd_check() {
     candidate=$(branch_slice "$id"); [ -n "$candidate" ] && candidates+=("$candidate")
   fi
   if [ ${#candidates[@]} -eq 0 ]; then
-    echo "slice $id is not in vault/task-tree.json"
+    echo "slice $id is not in tbv/task-tree.json"
     echo "RISK: FAIL $stage $id"
     return 1
   fi
@@ -476,8 +476,8 @@ cmd_check() {
     elif ! git -C "$root" rev-parse -q --verify "slice/$id^{commit}" >/dev/null; then
       fails+=("no slice/$id branch")
     else
-      patch=$(git -C "$root" diff "$base...slice/$id" -- . ':(exclude)vault' | git patch-id --stable | cut -d' ' -f1)
-      [ -n "$patch" ] || fails+=("slice/$id has no changes against $base outside vault/")
+      patch=$(git -C "$root" diff "$base...slice/$id" -- . ':(exclude)tbv' | git patch-id --stable | cut -d' ' -f1)
+      [ -n "$patch" ] || fails+=("slice/$id has no changes against $base outside tbv/")
       scope_out=$(out_of_scope "$slice" "$root" "$base...slice/$id")
       [ -z "$scope_out" ] || fails+=("scope expanded beyond risk.scope.files: $(echo "$scope_out" | head -5 | tr '\n' ' ')— reassess before merging")
       found=$(diff_hazards "$root" "$base...slice/$id" "$(jq -c '.risk.hazards' <<<"$slice")") || found='[]'
@@ -531,11 +531,11 @@ cmd_scope() {
       *) echo "not on a slice/<ID> branch"; exit 3 ;;
     esac
   fi
-  [ -f "$tree" ] || { echo "no vault/task-tree.json"; exit 3; }
+  [ -f "$tree" ] || { echo "no tbv/task-tree.json"; exit 3; }
   git -C "$top" rev-parse -q --verify "$base^{commit}" >/dev/null || { echo "no $base branch to diff against; set GATE_BASE"; exit 3; }
-  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || { echo "vault/task-tree.json is not valid JSON"; exit 1; }
+  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || { echo "tbv/task-tree.json is not valid JSON"; exit 1; }
   slice=$(working_slice "$id")
-  [ -n "$slice" ] || { echo "slice $id is not in vault/task-tree.json"; exit 1; }
+  [ -n "$slice" ] || { echo "slice $id is not in tbv/task-tree.json"; exit 1; }
   found=$(problems_of "$slice")
   [ -z "$found" ] || { echo "slice $id has no valid risk assessment: $(echo "$found" | head -1)"; exit 1; }
   out=$(out_of_scope "$slice" "$top" "$base...HEAD")
@@ -544,7 +544,7 @@ cmd_scope() {
     echo "$out"
     exit 1
   fi
-  n=$(git -C "$top" diff --name-only "$base...HEAD" -- . ':(exclude)vault' | grep -c .)
+  n=$(git -C "$top" diff --name-only "$base...HEAD" -- . ':(exclude)tbv' | grep -c .)
   local hazards note=""
   hazards=$(diff_hazards "$top" "$base...HEAD" "$(jq -c '.risk.hazards' <<<"$slice")") || hazards='[]'
   note=$(jqlib 'assess($policy).class as $c | ($found | map(select((.class | rank) > ($c | rank)))) as $up
@@ -557,7 +557,7 @@ cmd_scope() {
 cmd_pending() {
   local id slice hash recorded class auth
   [ -n "$root" ] && [ -f "$tree" ] || return 0
-  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || { echo "vault/task-tree.json is not valid JSON"; return 0; }
+  jq -e 'type == "object"' "$tree" >/dev/null 2>&1 || { echo "tbv/task-tree.json is not valid JSON"; return 0; }
   jq -r '.slices[]?.id // empty' "$tree" | head -40 | while IFS= read -r id; do
     slice=$(working_slice "$id")
     if [ -n "$(problems_of "$slice")" ]; then
@@ -579,7 +579,7 @@ cmd_pending() {
 }
 
 cmd_calibrate() {
-  [ -f "$log" ] || die "no vault/log.jsonl"
+  [ -f "$log" ] || die "no tbv/log.jsonl"
   jq -Rrs '
     def classes: ["low","moderate","elevated","high","critical"];
     def rank: . as $c | classes | index($c);
@@ -593,7 +593,7 @@ cmd_calibrate() {
            expanded: ([$ev[] | select(.event == "scope")] | length),
            rolled_back: ([$ev[] | select(.event == "rollback")] | length),
            escalated: ([$ev[] | select(.event == "escalation")] | length)} ] as $s
-    | "CALIBRATION: \($s | length) assessed slices (read-only — thresholds change only when a human edits vault/risk-policy.json)",
+    | "CALIBRATION: \($s | length) assessed slices (read-only — thresholds change only when a human edits tbv/risk-policy.json)",
       (classes[] as $c | [$s[] | select(.first == $c)] as $g | select(($g | length) > 0)
         | "\($c): \($g | length) slices · \([$g[].rejected] | add) reviewer rejections · \([$g[].blocked] | add) auditor blocks · \([$g[] | select(.expanded > 0)] | length) scope expansions · \([$g[] | select(.rolled_back > 0)] | length) rollbacks · \([$g[] | select(.escalated > 0)] | length) escalations"),
       ($s[] | select((.last | rank) > (.first | rank)

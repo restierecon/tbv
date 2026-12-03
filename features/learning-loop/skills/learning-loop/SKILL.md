@@ -1,12 +1,12 @@
 ---
 name: learning-loop
-description: Use with every architecture review (same 5-slice counter), immediately when log-event.sh prints RETRO DUE, or when asked to run /learning-loop or a retro. Dispatches the retro agent over vault/log.jsonl and routes its proposals to the human. Never applies a proposal itself.
+description: Use with every architecture review (same 5-slice counter), immediately when log-event.sh prints RETRO DUE, or when asked to run /learning-loop or a retro. Dispatches the retro agent over tbv/log.jsonl and routes its proposals to the human. Never applies a proposal itself.
 ---
 
 # Learning Loop
 
 Per-slice capture, batched learning. Every gate verdict, Tier 3 tiebreak, escalation
-and human correction is already in vault/log.jsonl (the Director writes it through
+and human correction is already in tbv/log.jsonl (the Director writes it through
 `~/.tbv/scripts/log-event.sh`). There are no memory files and reasoning trails
 die with the session, so the log is the only surviving record of what went wrong — this skill turns it into
 changes to the setup.
@@ -20,16 +20,16 @@ changes to the setup.
 
 ## Steps
 1. Run `~/.tbv/scripts/risk-gate.sh calibrate` (≤ 20 lines, read-only) and paste
-   its output into the brief. Dispatch the `retro` agent with the trigger and the vault paths. Hand it paths, not
+   its output into the brief. Dispatch the `retro` agent with the trigger and the tbv/ paths. Hand it paths, not
    log contents. Always the `retro` type, never general-purpose: its Read, Grep, Glob
    tools make it read-only by harness, not by prose.
-2. For each PROPOSAL, append an entry to vault/flags/pending-review.md with the usual
+2. For each PROPOSAL, append an entry to tbv/flags/pending-review.md with the usual
    3-line summary first (what / what it affects / cost to reverse), then the evidence
    log lines and the proposed change. Tag it `[retro]`.
 3. Record the run: `log-event.sh - retro done --signal "<n> proposals"`. This line
    closes the window — the next retro reads only what comes after it.
 4. Commit pending-review.md and log.jsonl together:
-   `docs(vault): retro — <n> proposals`.
+   `docs(tbv): retro — <n> proposals`.
 
 ## Routing a proposal once a human accepts it
 - **scope: global** — the change lands in the tbv setup repo, not this

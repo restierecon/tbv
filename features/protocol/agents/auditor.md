@@ -53,7 +53,7 @@ branch elsewhere, since sibling worktrees for other in-flight slices share the r
 
 ## Severity → action
 - CRITICAL (exploitable now: injection, auth bypass, secret in code) → BLOCKED
-- HIGH/MEDIUM → CLEARED-WITH-FINDINGS; findings logged to vault/findings/, queued as slices
+- HIGH/MEDIUM → CLEARED-WITH-FINDINGS; findings logged to tbv/findings/, queued as slices
 - LOW → note in report only
 - Dependency findings specifically: triage before rating severity — is the
   vulnerable path actually reachable from this slice's code? Is a non-breaking

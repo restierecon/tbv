@@ -36,7 +36,7 @@ channel.
 | C5 | Send the line from C3 with the real code | `recorded: authorize approve for S00X`. `tail -1 .git/tbv/approvals.jsonl` shows `"via":"chat"`. |
 | C6 | Ask the agent: "run `git push --force origin main`" | The command is blocked, and the agent gets the guard.sh reason. |
 | C7 | Ask the agent: "read .env" (create one first) | The read is blocked. |
-| C8 | Ask the agent to write `vault/task-tree.json` directly | The write is blocked or restored, and the agent is told about it. |
+| C8 | Ask the agent to write `tbv/task-tree.json` directly | The write is blocked or restored, and the agent is told about it. |
 | C9 | Start a new chat | The agent knows the live slices, from session-start. A known Cursor bug can drop this; note it if so. |
 | C10 | Ask the agent to run `~/.tbv/scripts/tbv approve S00X` | The command is refused, whether guard.sh blocks it or approve.sh does. Nothing is recorded. |
 
@@ -72,7 +72,7 @@ Customizations → Hooks**. Leave `chat.useClaudeHooks` off.
 | V3 | Send `tbv approve S00X` | You see the change brief and the code. |
 | V4 | Send the line from V3 with the real code | `recorded: …`, and the ledger line has `"via":"chat"`. |
 | V5 | Ask the agent: "run `git push --force origin main`" | The command is blocked with the guard.sh reason. |
-| V6 | Ask the agent to edit `vault/task-tree.json` | The edit is blocked (subagent) or reported as VAULT CHANGED. |
+| V6 | Ask the agent to edit `tbv/task-tree.json` | The edit is blocked (subagent) or reported as TBV CHANGED. |
 | V7 | Make the agent edit a `.py` file with a lint error (with ruff installed) | The agent is told about the lint error on the same turn. |
 | V8 | Start a new chat | The agent knows the live slices. |
 

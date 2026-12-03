@@ -14,7 +14,7 @@ before clean-diff, the final `gate.sh` and the report. If your tool didn't load 
 read this file from `~/.tbv/skills/harden-diff/SKILL.md`.
 
 ## 1. Map the boundaries the diff crosses
-From `git diff main...HEAD -- . ':(exclude)vault'`, list every place data crosses a
+From `git diff main...HEAD -- . ':(exclude)tbv'`, list every place data crosses a
 trust line: request handler, form, CLI argument, file read, queue message, query,
 outbound call, model output fed to a tool. The slice's `auditor_triggers` say which
 kinds to expect; the diff decides which are real.
@@ -43,6 +43,6 @@ reviewer REJECTs a missing or empty HARDENED line on a slice with triggers.
 ## Never
 - Hand-roll crypto, sanitizers or auth when the framework or stdlib has one.
 - Widen scope: hardening code the slice didn't add goes under FLAG CANDIDATES for
-  vault/flags/, never into the diff.
+  tbv/flags/, never into the diff.
 - Mark a trigger "not crossed" to skip its test when the diff does cross it.
 - Add a dependency for hardening without the one-line justification the builder rules ask for.

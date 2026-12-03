@@ -8,7 +8,7 @@ if [ -n "$root" ] && [ -d "$root" ]; then cd "$root" || exit 0; fi
 
 top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 cd "$top" || exit 0
-[ -d vault ] || exit 0
+[ -d tbv ] || exit 0
 
 git diff --quiet && git diff --cached --quiet && [ -z "$(git status --porcelain)" ] && exit 0
 

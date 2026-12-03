@@ -15,7 +15,7 @@ Slice ID, acceptance criteria, the slice's `contract.tests` paths, and a working
 directory if the slice has a `git worktree`. Work on branch `slice/<ID>` only.
 
 ## Method
-1. Read the criteria, vault/decisions/ and the neighboring tests. Match the project's
+1. Read the criteria, tbv/decisions/ and the neighboring tests. Match the project's
    test runner, layout and naming; add no new test dependency.
 2. Write tests only in the files or directories `contract.tests` names. Each criterion
    gets at least one test that fails while the criterion is unmet, and each criterion

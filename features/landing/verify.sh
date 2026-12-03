@@ -12,7 +12,7 @@ jq -n '[{id: "S001", feature: "demo", title: "Shopper can keep a cart", so_that:
   risk: {dimensions: {blast_radius: 1, reversibility: 1, security: 0, complexity: 1, uncertainty: 1},
          rationale: "one file", hazards: [], scope: {change: "append a line", files: ["src/*"], unchanged: ["demo.txt"], regressions: []},
          rollback: "revert the squash commit"},
-  gates: {self_review: null, automated: null, reviewer: null, auditor: null, risk: null}}]' > "$DEMO/vault/plan-draft.json"
+  gates: {self_review: null, automated: null, reviewer: null, auditor: null, risk: null}}]' > "$DEMO/tbv/plan-draft.json"
 git -C "$DEMO" add -A && git -C "$DEMO" commit -q -m "plan"
 
 out=$(in_demo "$TBV/adopt-plan.sh" 2>&1)
