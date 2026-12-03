@@ -23,7 +23,7 @@ for candidate in "${PYTHON:-}" python3 python py; do
 done
 
 if [ -z "$entry" ] || [ -z "$python" ]; then
-  if [ "${1:-}" = "hook" ]; then
+  if [ "${1:-}" = "hook" ] || [ "${1:-}" = "pre" ]; then
     cat >/dev/null
     exit 0
   fi

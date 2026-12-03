@@ -131,6 +131,23 @@ class Hook(unittest.TestCase):
         self.assertEqual(store.all()[0].origin, "hook")
         self.assertTrue((Path(self.cwd) / ".tbv" / ".gitignore").exists())
 
+    def test_a_subagent_and_its_director_never_share_duplicates(self):
+        result = fixture("pytest_fail")
+        hook.handle(self.payload(result.command, result.stdout, agent_id="agent-1"))
+        out = hook.handle(self.payload(result.command, result.stdout))
+        self.assertNotIn("NO NEW INFORMATION", out["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
+        again = hook.handle(self.payload(result.command, result.stdout))
+        self.assertIn("NO NEW INFORMATION", again["hookSpecificOutput"]["updatedToolOutput"]["stdout"])
+
+    def test_copilot_result_is_replaced_in_its_own_shape(self):
+        result = fixture("pytest_fail")
+        p = self.payload(result.command, "")
+        del p["tool_response"]
+        p["tool_result"] = {"result_type": "success", "text_result_for_llm": result.stdout}
+        out = hook.handle(p)["modifiedResult"]
+        self.assertEqual(out["resultType"], "success")
+        self.assertTrue(out["textResultForLlm"].startswith("[tbv] test | art-"))
+
     def test_small_output_is_left_alone(self):
         self.assertIsNone(hook.handle(self.payload("git status", "On branch main\n")))
 

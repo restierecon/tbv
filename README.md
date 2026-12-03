@@ -778,10 +778,12 @@ runs) goes through the context firewall. Two hooks handle it:
   failing runs are compacted too
 - a `PostToolUse` hook catches everything else that succeeds
 
-Those two hooks are Claude Code's. Cursor and Copilot give a hook no way to replace a
-tool's output, so there the generated agents and the AGENTS.md block tell the agent to
-run a noisy command as `~/.tbv/scripts/tbv run -- <command>`, which compacts it the same
-way. `gate.sh` output is compact under every tool.
+Claude Code runs both. Copilot runs the `PostToolUse` one, replacing a successful
+shell call's result. Cursor runs the `PreToolUse` one, rewriting a simple command; its
+`postToolUse` can't replace shell output. For the rest, the generated agents and the
+AGENTS.md block tell the agent to run a noisy command as
+`~/.tbv/scripts/tbv run -- <command>`, which compacts it the same way. `gate.sh` output
+is compact under every tool.
 
 The full stdout/stderr is kept as an artifact in `<repo>/.tbv/`. The model gets a compact, deterministic
 view instead:
@@ -939,8 +941,8 @@ those, in the format it reads:
 | Hooks | `~/.claude/settings.json` | `~/.copilot/hooks/tbv.json` | `~/.copilot/hooks/tbv.json` | `.github/hooks/tbv.json` | `~/.cursor/hooks.json` |
 | Director | the main session | the `orchestrator` agent | the `orchestrator` agent | the `orchestrator` agent | the main session |
 | Economy model tier | `sonnet` | session model | session model | session model | session model |
-| Shell output compaction | hooks (automatic) | `tbv run --` (the agents are told) | `tbv run --` | `tbv run --` | `tbv run --` |
-| Blocks a subagent's vault write up front | yes | no (restored after) | no (restored after) | no (restored after) | no (restored after) |
+| Shell output compaction | hooks (automatic) | `PostToolUse` hook for successful calls, else `tbv run --` (the agents are told) | same as VS Code | same as VS Code | `preToolUse` rewrite of simple commands, else `tbv run --` |
+| Blocks a subagent's vault write up front | yes | no (restored after) | no (restored after) | no (restored after) | yes (Cursor sends no `agent_id`, so a subagent is known from `subagentStart` to `subagentStop`) |
 
 Every script reads all of these tools' hook payloads; the named tests in
 `features/install/tests/install.sh` pin each mapping. Hook formats change faster than this file: if a

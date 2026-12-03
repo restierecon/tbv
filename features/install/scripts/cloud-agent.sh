@@ -6,7 +6,7 @@ usage() {
   echo "usage: cloud-agent.sh [--with-agents] [--source <git url>] [--ref <commit>] [project-dir]" >&2
   echo "  writes what GitHub Copilot's cloud agent needs into the project, for you to commit:" >&2
   echo "    .github/workflows/copilot-setup-steps.yml  installs tbv on the agent's runner" >&2
-  echo "    .github/hooks/tbv.json                     runs the guard, vault-guard, lint and checkpoint hooks there" >&2
+  echo "    .github/hooks/tbv.json                     runs the guard, vault-guard, lint, context firewall and checkpoint hooks there" >&2
   echo "    .github/agents/*.agent.md                  the agents, with --with-agents" >&2
   exit 2
 }
@@ -95,18 +95,20 @@ place "$tmp" "$workflow" "Install tbv"
 tmp=$(mktemp)
 # shellcheck disable=SC2016
 jq -n '
-  def run($name):
+  def run($name; $arg):
     ("s=\"$HOME/.tbv/scripts/" + $name + "\"; "
       + "if [ -f \"$HOME/.copilot/hooks/tbv.json\" ]; then exit 0; fi; "
-      + "if [ -x \"$s\" ]; then exec \"$s\"; fi; "
+      + "if [ -x \"$s\" ]; then exec \"$s\"" + $arg + "; fi; "
       + "if [ \"${GITHUB_ACTIONS:-}\" = true ]; then echo \"BLOCKED: tbv is not installed on this runner (did copilot-setup-steps fail?). Failing closed.\" >&2; exit 2; fi") as $sh
     | {type: "command", command: $sh, bash: $sh, windows: "exit 0", powershell: "exit 0", timeout: 60, timeoutSec: 60};
+  def run($name): run($name; "");
   {
     version: 1,
     hooks: {
       SessionStart: [run("session-start.sh")],
       PreToolUse:   [run("guard.sh"), run("vault-guard.sh")],
-      PostToolUse:  [run("lint.sh"), run("vault-guard.sh")],
+      PostToolUse:  [run("lint.sh"), run("vault-guard.sh"), run("tbv"; " hook")],
+      PostToolUseFailure: [run("vault-guard.sh")],
       SubagentStop: [run("vault-guard.sh")],
       Stop:         [run("checkpoint.sh")]
     }

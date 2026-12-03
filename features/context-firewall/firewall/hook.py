@@ -8,7 +8,7 @@ from . import config, dedup, pipeline
 from .models import CommandResult
 from .store import ArtifactStore, printable
 
-SHELL_TOOLS = {"Bash", "PowerShell"}
+SHELL_TOOLS = {"Bash", "PowerShell", "bash", "powershell", "run_in_terminal"}
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 TBV_CALL = re.compile(r"(^|[\s/\\'\"])tbv(\.py|\.ps1|\.cmd)?(['\"])?(\s|$)")
 RAW_REQUEST = re.compile(r"(^|\s)TBV_RAW=1(\s|$)|\$env:TBV_RAW\s*=")
@@ -23,12 +23,16 @@ def _exit_code(response: Dict[str, Any]) -> Optional[int]:
     return None
 
 
+def session_key(payload: Dict[str, Any]) -> str:
+    return "-".join(str(payload.get(key) or "") for key in ("session_id", "agent_id") if payload.get(key))
+
+
 def handle(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if payload.get("hook_event_name") not in (None, "PostToolUse"):
         return None
     tool = payload.get("tool_name") or ""
     cwd = payload.get("cwd") or "."
-    session = str(payload.get("session_id") or "")
+    session = session_key(payload)
     tool_input = payload.get("tool_input") or {}
     store = ArtifactStore.for_cwd(cwd)
     settings = config.load(store.root)
@@ -44,9 +48,12 @@ def handle(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if tool not in SHELL_TOOLS:
         return None
     command = str(tool_input.get("command") or "")
-    if not command or tool_input.get("run_in_background") or TBV_CALL.search(command) or RAW_REQUEST.search(command) or ALREADY_COMPACT.search(command):
+    if not command or tool_input.get("run_in_background") or tool_input.get("isBackground") or TBV_CALL.search(command) or RAW_REQUEST.search(command) or ALREADY_COMPACT.search(command):
         return None
     response = payload.get("tool_response")
+    copilot = isinstance(payload.get("tool_result"), dict)
+    if copilot:
+        response = payload["tool_result"].get("text_result_for_llm")
     if isinstance(response, str):
         stdout, stderr, shape = response, "", "string"
         response_dict: Dict[str, Any] = {}
@@ -72,6 +79,8 @@ def handle(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     outcome = pipeline.process(result, settings, store, session=session, origin="hook")
     if outcome.passthrough:
         return None
+    if copilot:
+        return {"modifiedResult": {"resultType": "success", "textResultForLlm": printable(outcome.text or "")}}
     if shape == "string":
         updated: Any = printable(outcome.text or "")
     else:

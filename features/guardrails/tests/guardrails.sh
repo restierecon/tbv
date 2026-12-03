@@ -79,6 +79,8 @@ expect_allow "subagent may write ordinary files"         guard_file Write 'src/a
 expect_block "subagent cannot redirect into task-tree"   guard_bash 'echo "{}" > vault/task-tree.json' builder
 expect_block "subagent cannot tee into task-tree"        guard_bash 'cat notes | tee vault/task-tree.json' builder
 expect_allow "subagent may read task-tree.json"          guard_bash 'cat vault/task-tree.json' builder
+expect_allow "subagent may read task-tree.json through tbv run" guard_bash '/home/me/.tbv/scripts/tbv run --timeout 30 -- git diff main -- vault/task-tree.json' builder
+expect_block "tbv run hides no write into task-tree"     guard_bash '/home/me/.tbv/scripts/tbv run -- tee vault/task-tree.json' builder
 expect_allow "Director may redirect into task-tree"      guard_bash 'echo "{}" > vault/task-tree.json'
 
 echo "== guard.sh — brief contract (builder/reviewer/auditor spawns) =="

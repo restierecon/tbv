@@ -105,6 +105,24 @@ class Planning(unittest.TestCase):
         self.assertEqual(spec["updatedInput"]["command"], "/home/me/.tbv/scripts/tbv run --session abc-123 --origin hook -- ./pytest -q tests/test_a.py")
         self.assertEqual(spec["updatedInput"]["description"], "d")
 
+    @unittest.skipIf(os.name == "nt", "a shell script is not an executable on Windows")
+    def test_a_subagent_gets_its_own_session(self):
+        self.allow("Bash(./pytest:*)")
+        p = self.payload("./pytest -q")
+        p["agent_id"] = "agent-7"
+        self.assertIn("--session abc-123-agent-7 ", rewrite.plan(p)["hookSpecificOutput"]["updatedInput"]["command"])
+
+    @unittest.skipIf(os.name == "nt", "a shell script is not an executable on Windows")
+    def test_cursor_shell_is_wrapped_without_a_session(self):
+        p = {"hook_event_name": "preToolUse", "cwd": str(self.root), "tool_name": "Shell",
+             "tool_input": {"command": "./pytest -q", "working_directory": str(self.root)}}
+        out = rewrite.plan(p)
+        self.assertEqual(out["permission"], "allow")
+        self.assertEqual(out["updated_input"]["command"], "/home/me/.tbv/scripts/tbv run --origin hook -- ./pytest -q")
+        self.assertEqual(out["updated_input"]["working_directory"], str(self.root))
+        p["tool_input"]["command"] = "echo hi"
+        self.assertEqual(json.loads(rewrite.main(json.dumps(p))), {"permission": "allow"})
+
     def test_nothing_is_granted_that_settings_do_not_already_allow(self):
         self.allow()
         self.assertIsNone(rewrite.plan(self.payload("./pytest -q")))
