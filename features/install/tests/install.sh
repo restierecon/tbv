@@ -382,6 +382,14 @@ if [ "$win" = "$want" ]; then
 else
   bad "install gives VS Code a Windows command PowerShell 5.1 can run: & 'bash.exe' 'script'; exit \$LASTEXITCODE" "$win"
 fi
+win=$(jq -r '.hooks.PostToolUse[] | select(.command | endswith("/tbv hook")) | .windows' "$home/.copilot/hooks/tbv.json" 2>/dev/null)
+# shellcheck disable=SC2016
+want='& '"'"'C:\Program Files\Git\bin\bash.exe'"'"' '"'"'C:/Users/o'"''"'neil/.tbv/scripts/tbv'"'"' hook; exit $LASTEXITCODE'
+if [ "$win" = "$want" ] && jq -e '[.hooks.PostToolUseFailure[] | select(.command | endswith("/tbv-guard.sh"))] | length == 1' "$home/.copilot/hooks/tbv.json" >/dev/null 2>&1; then
+  ok "install gives Copilot the context firewall's PostToolUse hook and tbv-guard on PostToolUseFailure"
+else
+  bad "install gives Copilot the context firewall's PostToolUse hook and tbv-guard on PostToolUseFailure" "$win"
+fi
 rm -rf "$home" "$fake"
 
 fakebin=$(mktemp -d)
@@ -424,9 +432,9 @@ rm -rf "$repo"
 home=$(mktemp -d)
 HOME="$home" "$INSTALL" >/dev/null 2>&1
 hooks="$home/.copilot/hooks/tbv.json"
-missing=$(jq -r '.hooks[][].command' "$hooks" 2>/dev/null | tr -d '\r' | while IFS= read -r c; do [ -x "$c" ] || echo "$c"; done)
+missing=$(jq -r '.hooks[][].command' "$hooks" 2>/dev/null | tr -d '\r' | while IFS= read -r c; do [ -x "${c% hook}" ] || echo "$c"; done)
 if jq -e '.version == 1
-      and (.hooks | keys == ["PostToolUse","PreToolUse","SessionStart","Stop","SubagentStop","UserPromptSubmit"])
+      and (.hooks | keys == ["PostToolUse","PostToolUseFailure","PreToolUse","SessionStart","Stop","SubagentStop","UserPromptSubmit"])
       and ([.hooks[][] | .type == "command" and .timeout == 60] | all)
       and (.hooks.UserPromptSubmit[0].command | endswith("/approve-chat.sh"))' "$hooks" >/dev/null 2>&1 \
    && [ -z "$missing" ] && jq -r '.hooks.PreToolUse[].command' "$hooks" | tr -d '\r' | grep -q 'guard.sh$'; then
@@ -493,12 +501,17 @@ fi
 rm -rf "$repo"
 
 repo=$(make_tbv_repo)
+start=$(jq -n --arg r "$repo" '{hook_event_name: "subagentStart", workspace_roots: [$r], subagent_id: "sub-1", subagent_type: "builder"}' | "$TBV_GUARD" 2>/dev/null)
+status=0
+jq -n --arg cwd "$repo" '{hook_event_name: "preToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: "tbv/task-tree.json"}}' | "$GUARD" >/dev/null 2>&1 || status=$?
 echo '{"slices":[{"id":"S001","status":"done"}]}' > "$repo/tbv/task-tree.json"
-out=$(jq -n --arg cwd "$repo" '{hook_event_name: "subagentStop", cwd: $cwd, agent_id: "a1", agent_type: "builder"}' | "$TBV_GUARD" 2>/dev/null)
-if [ -z "$out" ] && grep -q building "$repo/tbv/task-tree.json"; then
-  ok "tbv-guard restores task-tree.json on Cursor's subagentStop"
+out=$(jq -n --arg r "$repo" '{hook_event_name: "subagentStop", workspace_roots: [$r], subagent_type: "builder", status: "completed"}' | "$TBV_GUARD" 2>/dev/null)
+after=0
+jq -n --arg cwd "$repo" '{hook_event_name: "preToolUse", cwd: $cwd, tool_name: "Write", tool_input: {file_path: "tbv/task-tree.json"}}' | "$GUARD" >/dev/null 2>&1 || after=$?
+if [ "$start" = '{"permission":"allow"}' ] && [ "$status" -eq 2 ] && [ -z "$out" ] && grep -q building "$repo/tbv/task-tree.json" && [ "$after" -eq 0 ]; then
+  ok "in Cursor, which sends no agent_id, guard fences a subagent between subagentStart and subagentStop, and tbv-guard restores task-tree.json when it stops"
 else
-  bad "tbv-guard restores task-tree.json on Cursor's subagentStop" "$out $(cat "$repo/tbv/task-tree.json")"
+  bad "in Cursor, which sends no agent_id, guard fences a subagent between subagentStart and subagentStop, and tbv-guard restores task-tree.json when it stops" "$start / $status / $out / $after $(cat "$repo/tbv/task-tree.json")"
 fi
 rm -rf "$repo"
 
@@ -533,15 +546,16 @@ home=$(mktemp -d)
 mkdir -p "$home/.cursor"
 HOME="$home" "$INSTALL" >/dev/null 2>&1
 ch="$home/.cursor/hooks.json"
-missing=$(jq -r '.hooks[][].command' "$ch" 2>/dev/null | tr -d '\r' | while IFS= read -r c; do [ -x "$c" ] || echo "$c"; done)
+missing=$(jq -r '.hooks[][].command' "$ch" 2>/dev/null | tr -d '\r' | while IFS= read -r c; do [ -x "${c% pre}" ] || echo "$c"; done)
 if [ -z "$missing" ] && jq -e '.version == 1
      and ([.hooks.preToolUse[], .hooks.beforeShellExecution[], .hooks.beforeReadFile[]] | map(select(.command | endswith("/guard.sh"))) | length == 3 and all(.failClosed == true))
-     and ([.hooks.preToolUse[], .hooks.postToolUse[], .hooks.postToolUseFailure[], .hooks.subagentStop[]] | map(select(.command | endswith("/tbv-guard.sh"))) | length == 4)
+     and ([.hooks.preToolUse[], .hooks.postToolUse[], .hooks.postToolUseFailure[], .hooks.subagentStart[], .hooks.subagentStop[]] | map(select(.command | endswith("/tbv-guard.sh"))) | length == 5)
+     and ([.hooks.preToolUse[] | select(.command | endswith("/tbv pre")) | .matcher] == ["Shell"])
      and ([.hooks.postToolUse[] | select(.command | endswith("/lint.sh"))] | length == 1)
      and (.hooks.beforeSubmitPrompt[0].command | endswith("/approve-chat.sh"))' "$ch" >/dev/null 2>&1; then
-  ok "install wires guard (fail-closed), tbv-guard and lint onto Cursor's generic tool events"
+  ok "install wires guard (fail-closed), tbv-guard, lint and the context firewall onto Cursor's generic tool events"
 else
-  bad "install wires guard (fail-closed), tbv-guard and lint onto Cursor's generic tool events" "missing: $missing $(cat "$ch" 2>/dev/null)"
+  bad "install wires guard (fail-closed), tbv-guard, lint and the context firewall onto Cursor's generic tool events" "missing: $missing $(cat "$ch" 2>/dev/null)"
 fi
 rm -rf "$home"
 
@@ -605,9 +619,9 @@ else
   bad "the setup workflow has the job name the cloud agent looks for and installs tbv at a pinned commit" "exit $status: $out $(cat "$wf" 2>/dev/null)"
 fi
 ph="$proj/.github/hooks/tbv.json"
-if jq -e '.version == 1 and (.hooks | keys == ["PostToolUse","PreToolUse","SessionStart","Stop","SubagentStop"])
+if jq -e '.version == 1 and (.hooks | keys == ["PostToolUse","PostToolUseFailure","PreToolUse","SessionStart","Stop","SubagentStop"])
      and ([.hooks[][] | .bash == .command and .timeoutSec == 60 and .powershell == "exit 0"] | all)
-     and (.hooks.PreToolUse[0].bash | contains(".tbv/scripts/guard.sh"))' "$ph" >/dev/null 2>&1; then
+     and (.hooks.PreToolUse[0].bash | contains(".tbv/scripts/guard.sh")) and (.hooks.PostToolUse[2].bash | contains("exec \"$s\" hook;"))' "$ph" >/dev/null 2>&1; then
   ok "the project hooks file runs the same scripts on the same events as the user-level one"
 else
   bad "the project hooks file runs the same scripts on the same events as the user-level one" "$(cat "$ph" 2>/dev/null)"

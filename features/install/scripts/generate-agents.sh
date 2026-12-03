@@ -48,7 +48,7 @@ windows_note() {
   printf '\n%s\n%s\n%s\n%s\n%s\n' \
     'Scripts in ~/.tbv/scripts are bash. On Windows, run them from Git Bash or WSL; from' \
     "PowerShell, go through Git Bash: \`& \"\$env:ProgramFiles\\Git\\bin\\bash.exe\" -c '~/.tbv/scripts/gate.sh test -- <targets>'\`" \
-    'No hook compacts shell output in this tool: for a noisy command outside gate.sh (a test' \
+    'Hooks compact only part of the shell output in this tool: for a noisy command outside gate.sh (a test' \
     'run, a build, a long diff or search), run it as `~/.tbv/scripts/tbv run -- <command>` and' \
     'fetch omitted parts with `~/.tbv/scripts/tbv artifact <id>`.'
 }

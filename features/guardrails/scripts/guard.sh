@@ -28,6 +28,7 @@ case "$event" in
   beforeReadFile) cursor=1; tool="Read"; file_path=$(field '.file_path') ;;
   preToolUse) cursor=1 ;;
 esac
+[ "$cursor" -eq 1 ] && [ -z "$agent_id" ] && agent_id=$(printf '%s' "$input" | "$here/cursor-agent.sh" | jq -r '.agent_id // empty')
 
 block() {
   echo "$1" >&2
@@ -62,6 +63,7 @@ normalize() {
     -e 's#(^|[[:space:];&|(`])[a-z]:([[:space:]]|$)#\1/\2#g' \
     -e 's#(^|[[:space:];&|(`/])(rm|git|find|sudo|dd|chmod|eval|shutdown|reboot|halt|poweroff|env|xargs|(ba|z|da|k|fi|c|tc)?sh)\.exe([[:space:]]|$)#\1\2\4#g' \
     -e 's#(^|[[:space:];&|(`])/[^[:space:];&|()`]*/(rm|git|find|sudo|dd|chmod|eval|shutdown|reboot|halt|poweroff|env|xargs|(ba|z|da|k|fi|c|tc)?sh)([[:space:]]|$)#\1\2\4#g' \
+    -e 's#(^|[[:space:];&|(`])[^[:space:];&|()`]*tbv[[:space:]]+run(([[:space:]]+--?[a-z][a-z-]*)([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+--([[:space:]]+|$)#\1#g' \
     -e ':a' \
     -e 's#(^|[^[:alnum:]_-])git[[:space:]]+(-c[[:space:]]+[^[:space:]]+|--git-dir(=|[[:space:]]+)[^[:space:]]+|--work-tree(=|[[:space:]]+)[^[:space:]]+|--namespace(=|[[:space:]]+)[^[:space:]]+|--no-pager|-p|--paginate|--bare|--no-replace-objects|--literal-pathspecs)([[:space:]]|$)#\1git #' \
     -e 'ta' \

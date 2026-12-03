@@ -111,15 +111,17 @@ if want copilot; then
     fi
     hooks_tmp=$(mktemp)
     jq -n --arg s "$scripts" --arg b "$win_bash" --arg p "$scripts_ps" --arg q "'" '
-      def hook($name): {type: "command", command: ($s + "/" + $name), timeout: 60}
-        + (if $b == "" then {} else ("& " + $q + $b + $q + " " + $q + $p + "/" + $name + $q + "; exit $LASTEXITCODE") as $ps | {windows: $ps, powershell: $ps} end);
+      def hook($name; $arg): {type: "command", command: ($s + "/" + $name + $arg), timeout: 60}
+        + (if $b == "" then {} else ("& " + $q + $b + $q + " " + $q + $p + "/" + $name + $q + $arg + "; exit $LASTEXITCODE") as $ps | {windows: $ps, powershell: $ps} end);
+      def hook($name): hook($name; "");
       {
         version: 1,
         hooks: {
           SessionStart: [hook("session-start.sh")],
           UserPromptSubmit: [hook("approve-chat.sh")],
           PreToolUse:   [hook("guard.sh"), hook("tbv-guard.sh")],
-          PostToolUse:  [hook("lint.sh"), hook("tbv-guard.sh")],
+          PostToolUse:  [hook("lint.sh"), hook("tbv-guard.sh"), hook("tbv"; " hook")],
+          PostToolUseFailure: [hook("tbv-guard.sh")],
           SubagentStop: [hook("tbv-guard.sh")],
           Stop:         [hook("checkpoint.sh")]
         }
@@ -146,12 +148,13 @@ if want cursor; then
       hooks: {
         sessionStart:         [{command: ($s + "/session-start.sh")}],
         beforeSubmitPrompt:   [{command: ($s + "/approve-chat.sh")}],
-        preToolUse:           [{command: ($s + "/guard.sh"), failClosed: true}, {command: ($s + "/tbv-guard.sh")}],
+        preToolUse:           [{command: ($s + "/guard.sh"), failClosed: true}, {command: ($s + "/tbv-guard.sh")}, {command: ($s + "/tbv pre"), matcher: "Shell"}],
         beforeShellExecution: [{command: ($s + "/guard.sh"), failClosed: true}],
         beforeReadFile:       [{command: ($s + "/guard.sh"), failClosed: true}],
         afterFileEdit:        [{command: ($s + "/lint.sh")}],
         postToolUse:          [{command: ($s + "/lint.sh")}, {command: ($s + "/tbv-guard.sh")}],
         postToolUseFailure:   [{command: ($s + "/tbv-guard.sh")}],
+        subagentStart:        [{command: ($s + "/tbv-guard.sh")}],
         subagentStop:         [{command: ($s + "/tbv-guard.sh")}],
         stop:                 [{command: ($s + "/checkpoint.sh")}]
       }
@@ -179,11 +182,7 @@ echo "GitHub Copilot (VS Code and CLI): $copilot_status"
 echo "Cursor: $cursor_status"
 echo ""
 if "$DEST/scripts/tbv" config >/dev/null 2>&1; then
-  if want claude; then
-    echo "Context firewall: Claude Code's PreToolUse/PostToolUse hooks compact noisy shell output; in Cursor and Copilot the agents run noisy commands through '~/.tbv/scripts/tbv run --' (see ~/.tbv/context-firewall/README.md)"
-  else
-    echo "Context firewall: the agents run noisy commands through '~/.tbv/scripts/tbv run --'; ~/.tbv/scripts/tbv retrieves what it kept (see ~/.tbv/context-firewall/README.md)"
-  fi
+  echo "Context firewall: hooks compact noisy shell output (all of it in Claude Code, successful calls in Copilot, simple commands in Cursor); otherwise the agents run noisy commands through '~/.tbv/scripts/tbv run --' (see ~/.tbv/context-firewall/README.md)"
 else
   echo "Context firewall: installed but inactive — needs Python 3.8+ on PATH (python3, python or py -3). Shell output passes through unchanged."
 fi

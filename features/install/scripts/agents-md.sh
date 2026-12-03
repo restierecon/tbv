@@ -16,7 +16,7 @@ trap 'rm -f "$block" "$new"' EXIT
   echo "from ~/.cursor/agents; Copilot (VS Code, the CLI and the cloud agent) from ~/.copilot/agents or"
   echo "the project's .github/agents, where the \`orchestrator\` agent plays the Director. Skills are"
   echo "in ~/.tbv/skills/<name>/SKILL.md: open that file when your tool has no skill loader."
-  echo "Where no hook compacts shell output (Cursor, Copilot), run a noisy command outside gate.sh"
+  echo "Where hooks compact only part of the shell output (Cursor, Copilot), run a noisy command outside gate.sh"
   echo "as \`~/.tbv/scripts/tbv run -- <command>\`."
   echo "Scripts (gate.sh, hooks) live in ~/.tbv/scripts. They are bash: on Windows, run them"
   echo "from Git Bash or WSL; from PowerShell, go through Git Bash:"

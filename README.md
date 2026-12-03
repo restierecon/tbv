@@ -66,7 +66,7 @@ builds. Nothing after the grill should need you unless a slice escalates.
 | features/`<id>`/ | One folder per feature, holding its `scripts/`, `skills/`, `agents/` and `tests/` |
 | assemble.sh | Gathers every feature folder into the flat layout below; install.sh and the tests use it |
 | install.sh | Assembles, copies the result to `~/.tbv`, and sets up each tool |
-| tests/ | `run.sh` runs every feature's tests, only the features you name (`tests/run.sh gate risk-gate`), or only those your change affects (`tests/run.sh --affected`); `lib.sh` holds the shared helpers; `verify.sh` runs every feature's live `verify.sh`, built on `live.sh` (a scratch install and demo project) |
+| tests/ | `run.sh` runs every feature's tests, only the features you name (`tests/run.sh gate risk-gate`), every feature but those (`tests/run.sh --except gate risk-gate`), or only those your change affects (`tests/run.sh --affected`); `lib.sh` holds the shared helpers; `verify.sh` runs every feature's live `verify.sh`, built on `live.sh` (a scratch install and demo project) |
 
 Installed layout in `~/.tbv`, assembled from the feature folders:
 
@@ -778,10 +778,12 @@ runs) goes through the context firewall. Two hooks handle it:
   failing runs are compacted too
 - a `PostToolUse` hook catches everything else that succeeds
 
-Those two hooks are Claude Code's. Cursor and Copilot give a hook no way to replace a
-tool's output, so there the generated agents and the AGENTS.md block tell the agent to
-run a noisy command as `~/.tbv/scripts/tbv run -- <command>`, which compacts it the same
-way. `gate.sh` output is compact under every tool.
+Claude Code runs both. Copilot runs the `PostToolUse` one, replacing a successful
+shell call's result. Cursor runs the `PreToolUse` one, rewriting a simple command; its
+`postToolUse` can't replace shell output. For the rest, the generated agents and the
+AGENTS.md block tell the agent to run a noisy command as
+`~/.tbv/scripts/tbv run -- <command>`, which compacts it the same way. `gate.sh` output
+is compact under every tool.
 
 The full stdout/stderr is kept as an artifact in `<repo>/.tbv/`. The model gets a compact, deterministic
 view instead:
@@ -939,8 +941,8 @@ those, in the format it reads:
 | Hooks | `~/.claude/settings.json` | `~/.copilot/hooks/tbv.json` | `~/.copilot/hooks/tbv.json` | `.github/hooks/tbv.json` | `~/.cursor/hooks.json` |
 | Director | the main session | the `orchestrator` agent | the `orchestrator` agent | the `orchestrator` agent | the main session |
 | Economy model tier | `sonnet` | session model | session model | session model | session model |
-| Shell output compaction | hooks (automatic) | `tbv run --` (the agents are told) | `tbv run --` | `tbv run --` | `tbv run --` |
-| Blocks a subagent's tbv/ write up front | yes | no (restored after) | no (restored after) | no (restored after) | no (restored after) |
+| Shell output compaction | hooks (automatic) | `PostToolUse` hook for successful calls, else `tbv run --` (the agents are told) | same as VS Code | same as VS Code | `preToolUse` rewrite of simple commands, else `tbv run --` |
+| Blocks a subagent's tbv/ write up front | yes | no (restored after) | no (restored after) | no (restored after) | yes (Cursor sends no `agent_id`, so a subagent is known from `subagentStart` to `subagentStop`) |
 
 Every script reads all of these tools' hook payloads; the named tests in
 `features/install/tests/install.sh` pin each mapping. Hook formats change faster than this file: if a
