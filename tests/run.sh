@@ -8,6 +8,12 @@ if [ "$1" = "--affected" ]; then
   set -- "${picked[@]}"
   [ $# -gt 0 ] || { echo "no feature tests cover this change"; exit 0; }
 fi
+skip=" "
+if [ "$1" = "--except" ]; then
+  shift
+  skip=" $* "
+  set --
+fi
 
 TBV_BUILD=$(mktemp -d)
 export TBV_BUILD
@@ -17,6 +23,7 @@ failed=()
 for t in "$REPO"/features/*/tests/*.sh; do
   feature=$(basename "$(dirname "$(dirname "$t")")")
   case "$t" in *-stacks.sh) continue ;; esac
+  case "$skip" in *" $feature "*) continue ;; esac
   if [ $# -gt 0 ]; then
     case " $* " in *" $feature "*) ;; *) continue ;; esac
   fi
