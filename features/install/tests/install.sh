@@ -289,16 +289,16 @@ echo "== install.sh — settings merge and the version stamp =="
 home=$(mktemp -d)
 mkdir -p "$home/.claude"
 echo '{"mine": true, "env": {"CLAUDE_CODE_USE_POWERSHELL_TOOL": "1"}, "permissions": {"deny": ["Bash(mine *)"]},
-  "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "my-stop.sh"}]}]}}' > "$home/.claude/settings.json"
+  "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "my-stop.sh"}]}, {"hooks": [{"type": "command", "command": "~/.tbv/scripts/checkpoint.sh"}]}]}}' > "$home/.claude/settings.json"
 out=$(HOME="$home" TBV_OFFLINE=1 "$INSTALL" 2>&1)
 s="$home/.claude/settings.json"
 if [ "$(jq -r '.mine' "$s")" = "true" ] && [ "$(jq -r '.env.CLAUDE_CODE_USE_POWERSHELL_TOOL' "$s")" = "1" ] \
    && jq -e '.permissions.deny | index("Bash(mine *)") and index("Bash(sudo *)")' "$s" >/dev/null \
-   && [ "$(jq -c '[.hooks.Stop[].hooks[].command]' "$s")" = '["my-stop.sh","~/.tbv/scripts/checkpoint.sh"]' ] \
-   && jq -e '.hooks.SessionStart[0].hooks[0].command == "~/.tbv/scripts/session-start.sh"' "$s" >/dev/null; then
-  ok "install adds its hooks and permissions to an existing settings.json and keeps every value that was there"
+   && [ "$(jq -c '[.hooks.Stop[].hooks[].command]' "$s")" = '["my-stop.sh","bash ~/.tbv/scripts/checkpoint.sh"]' ] \
+   && jq -e '.hooks.SessionStart[0].hooks[0].command == "bash ~/.tbv/scripts/session-start.sh"' "$s" >/dev/null; then
+  ok "install adds its hooks and permissions to an existing settings.json, keeps every value of yours and replaces an older tbv hook"
 else
-  bad "install adds its hooks and permissions to an existing settings.json and keeps every value that was there" "$(jq -c . "$s")"
+  bad "install adds its hooks and permissions to an existing settings.json, keeps every value of yours and replaces an older tbv hook" "$(jq -c . "$s")"
 fi
 if [ "$(jq -r '.mine' "$home"/.claude/settings.json.bak-*)" = "true" ] && ! jq -e '.hooks.SessionStart' "$home"/.claude/settings.json.bak-* >/dev/null \
    && echo "$out" | grep -q "merged this setup's hooks"; then
@@ -373,7 +373,18 @@ case "\$1" in
 esac
 EOF
 chmod +x "$fake/bin/cygpath"
+mkdir -p "$home/.cursor"
+echo '{"version": 1, "hooks": {"stop": [{"command": "/old/.tbv/scripts/checkpoint.sh"}]}}' > "$home/.cursor/hooks.json"
 HOME="$home" PATH="$fake/bin:$PATH" "$INSTALL" >/dev/null 2>&1
+win=$(jq -r '.hooks.beforeShellExecution[0].command' "$home/.cursor/hooks.json" 2>/dev/null)
+# shellcheck disable=SC2016
+want='& '"'"'C:\Program Files\Git\bin\bash.exe'"'"' '"'"'C:/Users/o'"''"'neil/.tbv/scripts/guard.sh'"'"'; exit $LASTEXITCODE'
+if [ "$win" = "$want" ] && jq -e '[.hooks[][].command | startswith("& ")] | all' "$home/.cursor/hooks.json" >/dev/null 2>&1 \
+   && ! ls "$home"/.cursor/hooks.json.new-* >/dev/null 2>&1; then
+  ok "on Windows, every Cursor hook runs its script through Git Bash, since Cursor starts hooks in PowerShell, and an older tbv hooks.json is replaced"
+else
+  bad "on Windows, every Cursor hook runs its script through Git Bash, since Cursor starts hooks in PowerShell, and an older tbv hooks.json is replaced" "$win $(ls "$home/.cursor")"
+fi
 win=$(jq -r '.hooks.PreToolUse[] | select(.command | endswith("/guard.sh")) | .windows' "$home/.copilot/hooks/tbv.json" 2>/dev/null)
 # shellcheck disable=SC2016
 want='& '"'"'C:\Program Files\Git\bin\bash.exe'"'"' '"'"'C:/Users/o'"''"'neil/.tbv/scripts/guard.sh'"'"'; exit $LASTEXITCODE'
@@ -596,7 +607,7 @@ else
 fi
 if cmp -s "$ROOT/PROTOCOL.md" "$home/.claude/CLAUDE.md" && [ -f "$home/.claude/skills/grill/SKILL.md" ] && [ -f "$home/.copilot/skills/grill/SKILL.md" ] \
    && [ ! -e "$home/.claude/scripts" ] && [ ! -e "$home/.cursor" ] \
-   && [ "$(jq -r '[.hooks[][].hooks[].command] | map(select(startswith("~/.tbv/scripts/") | not)) | length' "$home/.claude/settings.json")" = "0" ]; then
+   && [ "$(jq -r '[.hooks[][].hooks[].command] | map(select(startswith("bash ~/.tbv/scripts/") | not)) | length' "$home/.claude/settings.json")" = "0" ]; then
   ok "Claude Code gets the protocol, agents, skills and hooks that call ~/.tbv/scripts; no script lands in ~/.claude"
 else
   bad "Claude Code gets the protocol, agents, skills and hooks that call ~/.tbv/scripts; no script lands in ~/.claude" "$(ls -a "$home" "$home/.claude")"

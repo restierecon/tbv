@@ -132,7 +132,7 @@ jobs:
       - name: install from Git Bash and make a demo project
         if: matrix.full && runner.os == 'Windows'
         run: |
-          ./scripts/install.sh >/dev/null
+          TBV_TOOLS=claude,copilot,cursor ./scripts/install.sh >/dev/null
           demo="$(cygpath -u "$RUNNER_TEMP")/demo"
           git init -q -b main "$demo"
           git -C "$demo" config user.email ci@example.com
@@ -162,6 +162,28 @@ jobs:
           out=$(printf '%s' '{"hook_event_name":"PreToolUse","tool_name":"run_in_terminal","tool_input":{"command":"ls"}}' \
             | "$ps" -ExecutionPolicy Bypass -NoProfile -NoLogo -Command "$cmd" 2>&1) || status=$?
           if [ "$status" -ne 0 ]; then echo "ls: exit $status: $out"; exit 1; fi
+      - name: Cursor's hooks file runs guard.sh through Windows PowerShell, the way Cursor spawns it
+        if: matrix.full && runner.os == 'Windows'
+        env:
+          MSYS_NO_PATHCONV: '1'
+          MSYS2_ARG_CONV_EXCL: '*'
+        run: |
+          cmd=$(jq -r '.hooks.beforeShellExecution[0].command' < ~/.cursor/hooks.json | tr -d '\r')
+          ps="$SYSTEMROOT/System32/WindowsPowerShell/v1.0/powershell.exe"
+          status=0
+          out=$(printf '%s' '{"hook_event_name":"beforeShellExecution","command":"git push --force origin main","workspace_roots":["C:/w"]}' \
+            | "$ps" -ExecutionPolicy Bypass -NoProfile -NoLogo -Command "$cmd" 2>&1) || status=$?
+          if [ "$status" -ne 2 ] || ! printf '%s' "$out" | grep -q '"permission": *"deny"'; then echo "force push: exit $status: $out"; cat ~/.cursor/hooks.json; exit 1; fi
+          status=0
+          out=$(printf '%s' '{"hook_event_name":"beforeShellExecution","command":"ls","workspace_roots":["C:/w"]}' \
+            | "$ps" -ExecutionPolicy Bypass -NoProfile -NoLogo -Command "$cmd" 2>&1) || status=$?
+          if [ "$status" -ne 0 ] || ! printf '%s' "$out" | grep -q '"permission": *"allow"'; then echo "ls: exit $status: $out"; exit 1; fi
+      - name: no hook Cursor runs on Windows names a script for PowerShell to open, which shows Windows' pick-an-app dialog
+        if: matrix.full && runner.os == 'Windows'
+        run: |
+          bare=$(jq -r '.hooks[][].command | select(startswith("& ") | not)' < ~/.cursor/hooks.json | tr -d '\r')
+          bare="$bare$(jq -r '.hooks[][].hooks[].command | select(startswith("bash ") | not)' < ~/.claude/settings.json | tr -d '\r')"
+          if [ -n "$bare" ]; then echo "PowerShell would hand these to Windows to open: $bare"; exit 1; fi
       - name: gate.sh from PowerShell 7 through Git Bash, as AGENTS.md tells Cursor and Copilot
         if: matrix.full && runner.os == 'Windows'
         shell: pwsh
