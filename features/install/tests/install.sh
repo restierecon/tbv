@@ -556,7 +556,9 @@ rm -rf "$fakebin" "$tmpdir"
 home=$(mktemp -d)
 mkdir -p "$home/.cursor"
 HOME="$home" "$INSTALL" >/dev/null 2>&1
-ch="$home/.cursor/hooks.json"
+ch="$home/cursor-hooks.json"
+# shellcheck disable=SC2016
+jq --arg q "'" '.hooks[][] |= (.command |= (split($q) | if length > 3 then .[3] + (.[4] | rtrimstr("; exit $LASTEXITCODE")) else .[0] end))' "$home/.cursor/hooks.json" > "$ch" 2>/dev/null
 missing=$(jq -r '.hooks[][].command' "$ch" 2>/dev/null | tr -d '\r' | while IFS= read -r c; do [ -x "${c% pre}" ] || echo "$c"; done)
 if [ -z "$missing" ] && jq -e '.version == 1
      and ([.hooks.preToolUse[], .hooks.beforeShellExecution[], .hooks.beforeReadFile[]] | map(select(.command | endswith("/guard.sh"))) | length == 3 and all(.failClosed == true))
