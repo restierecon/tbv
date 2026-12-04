@@ -27,6 +27,8 @@ def plan(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     cursor = payload.get("hook_event_name") == "preToolUse"
     if payload.get("hook_event_name") not in (None, "PreToolUse", "preToolUse") or payload.get("tool_name") != ("Shell" if cursor else "Bash"):
         return None
+    if cursor and os.name == "nt":
+        return None
     tool_input = payload.get("tool_input") or {}
     command = str(tool_input.get("command") or "").strip()
     cwd = payload.get("cwd") or "."

@@ -123,6 +123,11 @@ class Planning(unittest.TestCase):
         p["tool_input"]["command"] = "echo hi"
         self.assertEqual(json.loads(rewrite.main(json.dumps(p))), {"permission": "allow"})
 
+    def test_cursor_on_windows_is_left_alone_since_its_shell_is_powershell(self):
+        p = {"hook_event_name": "preToolUse", "cwd": str(self.root), "tool_name": "Shell", "tool_input": {"command": "git status"}}
+        with mock.patch.object(rewrite.os, "name", "nt"):
+            self.assertIsNone(rewrite.plan(p))
+
     def test_nothing_is_granted_that_settings_do_not_already_allow(self):
         self.allow()
         self.assertIsNone(rewrite.plan(self.payload("./pytest -q")))

@@ -1123,17 +1123,20 @@ nothing below. CI runs the whole test harness on Windows (Git Bash) and macOS
   `"chat.tools.terminal.terminalProfile.windows": {"path": "C:\\Program Files\\Git\\bin\\bash.exe"}`.
 - **Cursor**'s agent runs PowerShell on Windows whatever your default terminal is (per
   Cursor's forum; its Legacy Terminal Tool setting is the reported workaround).
+  Cursor also starts hook commands through PowerShell, which hands a `.sh` file to
+  Windows to open and shows its "pick an app" dialog. So on Windows `install.sh` writes
+  each Cursor hook as a PowerShell command that calls Git Bash, and the Claude Code hooks
+  Cursor imports from `~/.claude/settings.json` start with `bash`. The context firewall
+  doesn't rewrite Cursor's commands on Windows, since its wrapper is a bash script.
 - **From PowerShell**, a script goes through Git Bash. The generated Cursor and Copilot
   agents and the AGENTS.md block tell the agents how. CI runs this form from PowerShell 7
   and Windows PowerShell 5.1:
   `& "$env:ProgramFiles\Git\bin\bash.exe" -c '~/.tbv/scripts/gate.sh test -- tests/test_notes.py'`
 
 Known gaps on Windows:
-- **No hooks under Cursor.** It starts hook commands through PowerShell, which can't
-  execute a `.sh` file, so guard.sh, tbv-guard.sh, lint.sh and checkpoint.sh don't
-  fire. gate.sh, the agents and the skills still work. For the guardrails too, open the
-  project in WSL: hooks then run on Linux. Copilot's hooks file carries a PowerShell
-  command that calls Git Bash (`windows` for VS Code, `powershell` for the CLI).
+- **Claude Code hooks under Cursor do nothing on Windows.** Cursor imports them from
+  `~/.claude/settings.json` and runs `bash` from PowerShell, which is WSL's bash or
+  missing. Cursor's own hooks file covers the same events, so the guardrails still run.
 - **guard.sh reads bash, not PowerShell or cmd.** It knows `rm.exe` and `rm -rf C:/`,
   but not `Remove-Item -Recurse` or `rd /s`. Under Claude Code, keeping the PowerShell
   tool off covers this; set Copilot's terminal to Git Bash as above.
