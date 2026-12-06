@@ -245,5 +245,5 @@ jobs:
             got=$("$shell" -NoProfile -NonInteractive -Command "$run; exit \$LASTEXITCODE" 2>&1) || { echo "$shell: $got"; exit 1; }
             grep -q "On branch slice/S001" <<<"$got" || { echo "$shell: $got"; exit 1; }
           done
-          stats=$(~/.tbv/scripts/tbv stats)
+          stats=$(env -u MSYS_NO_PATHCONV -u MSYS2_ARG_CONV_EXCL ~/.tbv/scripts/tbv stats)
           grep -q "Commands intercepted  2" <<<"$stats" || { echo "$stats"; exit 1; }
