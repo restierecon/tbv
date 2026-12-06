@@ -248,6 +248,9 @@ files; git and task-tree.json are the resume state.
   worktrees) plus `git log`, task-tree.json and your tool's built-in memory — no tbv/
   memory files. If it reports a retired memory layer, run the init-codebase migration
   step first. Leftover `.worktrees/<ID>` get resumed or torn down before new work.
+  No `--- git reality check ---` section in your context (Cursor can drop a hook's
+  session context)? Run `~/.tbv/scripts/session-start.sh </dev/null` and resume from
+  its output instead.
 - A `tbv install` block in the SessionStart output (outdated, update available,
   modified, too old for this project) → tell the human its lines once, before other
   work. Never run the update or the installer yourself: they replace the guardrails.

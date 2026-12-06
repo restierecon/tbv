@@ -294,8 +294,8 @@ out=$(HOME="$home" TBV_OFFLINE=1 "$INSTALL" 2>&1)
 s="$home/.claude/settings.json"
 if [ "$(jq -r '.mine' "$s")" = "true" ] && [ "$(jq -r '.env.CLAUDE_CODE_USE_POWERSHELL_TOOL' "$s")" = "1" ] \
    && jq -e '.permissions.deny | index("Bash(mine *)") and index("Bash(sudo *)")' "$s" >/dev/null \
-   && [ "$(jq -c '[.hooks.Stop[].hooks[].command]' "$s")" = '["my-stop.sh","bash ~/.tbv/scripts/checkpoint.sh"]' ] \
-   && jq -e '.hooks.SessionStart[0].hooks[0].command == "bash ~/.tbv/scripts/session-start.sh"' "$s" >/dev/null; then
+   && [ "$(jq -c '[.hooks.Stop[].hooks[].command]' "$s")" = '["my-stop.sh","bash ~/.tbv/scripts/claude-hook.sh checkpoint.sh"]' ] \
+   && jq -e '.hooks.SessionStart[0].hooks[0].command == "bash ~/.tbv/scripts/claude-hook.sh session-start.sh"' "$s" >/dev/null; then
   ok "install adds its hooks and permissions to an existing settings.json, keeps every value of yours and replaces an older tbv hook"
 else
   bad "install adds its hooks and permissions to an existing settings.json, keeps every value of yours and replaces an older tbv hook" "$(jq -c . "$s")"
@@ -332,6 +332,22 @@ if [ "$(cat "$s")" = "not json" ] && ls "$home"/.claude/settings.json.new-* >/de
   ok "a settings.json that can't be merged is left alone, with the new one beside it"
 else
   bad "a settings.json that can't be merged is left alone, with the new one beside it" "$out"
+fi
+rm -rf "$home"
+
+home=$(mktemp -d)
+HOME="$home" TBV_OFFLINE=1 TBV_TOOLS=claude,cursor "$INSTALL" >/dev/null 2>&1
+guard_cmd=$(jq -r '.hooks.PreToolUse[].hooks[].command | select(endswith(" guard.sh"))' "$home/.claude/settings.json" | sed "s#~#$home#")
+claude_hook() { printf '%s' "$1" | HOME="$home" bash -c "$guard_cmd" >/dev/null 2>&1; }
+push='{"hook_event_name": "preToolUse", "cursor_version": "3.0.0", "tool_name": "Shell", "tool_input": {"command": "git push --force origin main"}}'
+s1=0; claude_hook "$push" || s1=$?
+s2=0; claude_hook '{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "git push --force origin main"}}' || s2=$?
+mv "$home/.cursor/hooks.json" "$home/.cursor/hooks.off"
+s3=0; claude_hook "$push" || s3=$?
+if [ "$s1" -eq 0 ] && [ "$s2" -eq 2 ] && [ "$s3" -eq 2 ]; then
+  ok "Cursor runs tbv's ~/.claude/settings.json hooks once: they stand down only when Cursor's own hooks file is tbv's"
+else
+  bad "Cursor runs tbv's ~/.claude/settings.json hooks once: they stand down only when Cursor's own hooks file is tbv's" "cursor $s1, claude $s2, cursor without tbv hooks $s3 ($guard_cmd)"
 fi
 rm -rf "$home"
 

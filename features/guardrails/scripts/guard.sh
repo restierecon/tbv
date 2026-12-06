@@ -464,7 +464,7 @@ fi
 
 dangerous_target() {
   case "$1" in
-    /|/*|\~|\~/*|\~*|\$*|\{*|.|./|..|../*|\*) return 0 ;;
+    /|/*|\~|\~/*|\~*|\$*|%*|\{*|.|./|..|../*|\*) return 0 ;;
   esac
   return 1
 }
@@ -476,13 +476,15 @@ rm_catastrophic() {
     in_rm=0 r=0 targets=()
     for w in "${words[@]}"; do
       if [ "$in_rm" -eq 0 ]; then
-        [ "$w" = rm ] && in_rm=1
+        case "$w" in rm) in_rm=1 ;; remove-item|ri|del|erase|rd|rmdir) in_rm=2 ;; esac
         continue
       fi
-      case "$w" in
-        --recursive) r=1 ;;
-        --*) ;;
-        -*) [[ $w == *r* ]] && r=1 ;;
+      case "$in_rm:$w" in
+        *:--recursive) r=1 ;;
+        *:--*) ;;
+        *:-*) [[ $w == *r* ]] && r=1 ;;
+        2:/s) r=1 ;;
+        2:/[a-z]) ;;
         *) targets+=("$w") ;;
       esac
     done
@@ -505,8 +507,24 @@ find_catastrophic() {
   return 1
 }
 
-if rm_catastrophic "$plain"; then
-  block "BLOCKED by guardrail: recursive rm of /, ~, a \$VARIABLE, . or .. — spell out a named subdirectory instead."
+listed_remove_catastrophic() {
+  local seg words w danger=0
+  while IFS= read -r seg; do
+    read -ra words <<< "$seg"
+    case "${words[0]:-}" in
+      get-childitem|gci|ls|dir|gi|get-item)
+        for w in "${words[@]:1}"; do
+          case "$w" in -*) ;; *) dangerous_target "$w" && danger=1 ;; esac
+        done ;;
+      remove-item|ri|rm|del|erase|rd|rmdir)
+        [ "$danger" -eq 1 ] && return 0 ;;
+    esac
+  done < <(printf '%s\n' "$1" | tr '|' '\n')
+  return 1
+}
+
+if rm_catastrophic "$plain" || listed_remove_catastrophic "$plain"; then
+  block "BLOCKED by guardrail: recursive delete (rm -r, Remove-Item -Recurse, rd /s, del /s) of /, a drive root, ~, a \$VARIABLE or %VARIABLE%, . or .. — spell out a named subdirectory instead."
 fi
 if find_catastrophic "$plain"; then
   block "BLOCKED by guardrail: find that deletes under /, ~, a \$VARIABLE, . or .. — spell out a named subdirectory instead."
@@ -542,6 +560,11 @@ deny_patterns=(
   '(^|[;&|][[:space:]]*)(shutdown|reboot|halt|poweroff)([[:space:]]|$)'
   'drop[[:space:]]+(table|database|schema)'
   'truncate[[:space:]]+table'
+  'format-volume|clear-disk|initialize-disk'
+  '(^|[;&|(][[:space:]]*)format[[:space:]]+[a-z]:'
+  '(^|[;&|(][[:space:]]*)(stop-computer|restart-computer)([[:space:]]|$)'
+  '(^|[;&|(][[:space:]]*)(iex|invoke-expression)([[:space:]]|$)'
+  '(pwsh|powershell)[^;&|]*[[:space:]]-(e|ec|en[a-z]*)[[:space:]]'
 )
 
 for p in "${deny_patterns[@]}"; do

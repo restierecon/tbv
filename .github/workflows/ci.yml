@@ -226,3 +226,24 @@ jobs:
           $out = & "$env:ProgramFiles\Git\bin\bash.exe" -c '~/.tbv/scripts/gate.sh mutation'
           if ($LASTEXITCODE -ne 0) { Write-Error ($out -join "`n"); exit 1 }
           if (-not ($out -match 'mutation PASS .* score 100% on 1 touched mutants')) { Write-Error ($out -join "`n"); exit 1 }
+      - name: Cursor's firewall hook on Windows rewrites a command into one that PowerShell 5.1 and 7 run through the firewall
+        if: matrix.full && runner.os == 'Windows'
+        env:
+          MSYS_NO_PATHCONV: '1'
+          MSYS2_ARG_CONV_EXCL: '*'
+        run: |
+          export TBV_HOME="$RUNNER_TEMP/cursor-firewall-store"
+          cmd=$(jq -r '.hooks.preToolUse[] | select(.matcher == "Shell") | .command' < ~/.cursor/hooks.json | tr -d '\r')
+          demo=$(cygpath -w "$RUNNER_TEMP/demo")
+          ps="$SYSTEMROOT/System32/WindowsPowerShell/v1.0/powershell.exe"
+          out=$(jq -cn --arg d "$demo" '{hook_event_name: "preToolUse", tool_name: "Shell", cwd: $d, tool_input: {command: "git status", working_directory: $d}}' \
+            | "$ps" -ExecutionPolicy Bypass -NoProfile -NoLogo -Command "Remove-Item Env:MSYS_NO_PATHCONV, Env:MSYS2_ARG_CONV_EXCL; $cmd" | tr -d '\r')
+          run=$(jq -r '.updated_input.command // empty' <<<"$out" | tr -d '\r')
+          case "$run" in "& '"*"tbv.py' run --origin hook git status") ;; *) echo "not rewritten: $out"; exit 1 ;; esac
+          cd "$RUNNER_TEMP/demo"
+          for shell in "$ps" pwsh; do
+            got=$("$shell" -NoProfile -NonInteractive -Command "$run; exit \$LASTEXITCODE" 2>&1) || { echo "$shell: $got"; exit 1; }
+            grep -q "On branch slice/S001" <<<"$got" || { echo "$shell: $got"; exit 1; }
+          done
+          stats=$(env -u MSYS_NO_PATHCONV -u MSYS2_ARG_CONV_EXCL ~/.tbv/scripts/tbv stats)
+          grep -q "Commands intercepted  2" <<<"$stats" || { echo "$stats"; exit 1; }

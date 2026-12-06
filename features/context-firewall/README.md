@@ -60,7 +60,7 @@ Claude Code runs both hooks. The other tools run the part their hooks allow:
 | Tool | Hook | What it covers |
 |---|---|---|
 | GitHub Copilot (VS Code and CLI) | `PostToolUse` → `tbv hook` | Replaces a successful shell call's result with the compact view via `modifiedResult`. |
-| Cursor | `preToolUse` (matcher `Shell`) → `tbv pre` | Rewrites one simple command of a compressible type to `tbv run -- <command>` via `updated_input`. Cursor's `postToolUse` can't replace shell output. |
+| Cursor | `preToolUse` (matcher `Shell`) → `tbv pre` | Rewrites one simple command of a compressible type to `tbv run -- <command>` via `updated_input`; on Windows, where Cursor's shell is PowerShell, to `& '<python.exe>' '<…>\tbv.py' run --origin hook <command>`. Cursor's `postToolUse` can't replace shell output. |
 
 Everything else (pipes and chains in Cursor, failing calls in Copilot) goes through the
 explicit form, which the generated agents and the AGENTS.md block tell the agent to use:
