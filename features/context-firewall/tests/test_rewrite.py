@@ -123,10 +123,17 @@ class Planning(unittest.TestCase):
         p["tool_input"]["command"] = "echo hi"
         self.assertEqual(json.loads(rewrite.main(json.dumps(p))), {"permission": "allow"})
 
-    def test_cursor_on_windows_is_left_alone_since_its_shell_is_powershell(self):
-        p = {"hook_event_name": "preToolUse", "cwd": str(self.root), "tool_name": "Shell", "tool_input": {"command": "git status"}}
-        with mock.patch.object(rewrite.os, "name", "nt"):
-            self.assertIsNone(rewrite.plan(p))
+    def test_cursor_on_windows_is_wrapped_for_powershell(self):
+        p = {"hook_event_name": "preToolUse", "cwd": str(self.root), "tool_name": "Shell", "tool_input": {"command": "git status", "working_directory": str(self.root)}}
+        with mock.patch.object(rewrite.shutil, "which", return_value="C:/Git/cmd/git.exe"), \
+                mock.patch.object(rewrite, "WINDOWS", True), mock.patch.object(rewrite.sys, "executable", "C:\\Py thon\\o'k.exe"):
+            out = rewrite.plan(p)
+            self.assertEqual(out["permission"], "allow")
+            self.assertRegex(out["updated_input"]["command"], r"^& 'C:\\Py thon\\o''k\.exe' '.+tbv\.py' run --origin hook git status$")
+            self.assertEqual(out["updated_input"]["working_directory"], str(self.root))
+            for command in ("git log @u", "git status 'a b'", "git diff a,b", "git log %x"):
+                p["tool_input"]["command"] = command
+                self.assertIsNone(rewrite.plan(p), command)
 
     def test_nothing_is_granted_that_settings_do_not_already_allow(self):
         self.allow()

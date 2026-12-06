@@ -5,6 +5,7 @@ import os
 import re
 import shlex
 import shutil
+import sys
 from typing import Any, Dict, Optional
 
 from . import config, permissions
@@ -14,6 +15,8 @@ from .store import ArtifactStore
 
 REWRITE_TYPES = {"test", "build", "lint", "git-diff", "git-log", "git-status", "search", "directory-listing"}
 SHELL_SYNTAX = re.compile(r"[;&|<>`$(){}\[\]*?~!#\\\n\r]|^\s*[A-Za-z_][A-Za-z0-9_]*=")
+POWERSHELL_SYNTAX = re.compile(r"['\"@,%^]")
+WINDOWS = os.name == "nt"
 
 
 def self_command() -> Optional[str]:
@@ -23,16 +26,22 @@ def self_command() -> Optional[str]:
     return shlex.quote(path.replace("\\", "/"))
 
 
+def powershell_self() -> str:
+    entry = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tbv.py")
+    return " ".join("'" + part.replace("'", "''") + "'" for part in (sys.executable, entry))
+
+
 def plan(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     cursor = payload.get("hook_event_name") == "preToolUse"
     if payload.get("hook_event_name") not in (None, "PreToolUse", "preToolUse") or payload.get("tool_name") != ("Shell" if cursor else "Bash"):
         return None
-    if cursor and os.name == "nt":
-        return None
+    windows = cursor and WINDOWS
     tool_input = payload.get("tool_input") or {}
     command = str(tool_input.get("command") or "").strip()
     cwd = payload.get("cwd") or "."
     if not command or tool_input.get("run_in_background") or SHELL_SYNTAX.search(command):
+        return None
+    if windows and POWERSHELL_SYNTAX.search(command):
         return None
     if TBV_CALL.search(command) or RAW_REQUEST.search(command) or ALREADY_COMPACT.search(command):
         return None
@@ -52,13 +61,15 @@ def plan(payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         resolved = shutil.which(argv[0])
     if not resolved:
         return None
-    if os.name == "nt" and not resolved.lower().endswith((".exe", ".cmd", ".bat", ".com")):
+    if WINDOWS and not resolved.lower().endswith((".exe", ".cmd", ".bat", ".com")):
         return None
     found = classify_argv(argv)
     if found is None or found.type not in REWRITE_TYPES:
         return None
     if not cursor and permissions.verdict(command, cwd, str(payload.get("permission_mode") or "default")) != "allow":
         return None
+    if windows:
+        return {"permission": "allow", "updated_input": dict(tool_input, command=f"& {powershell_self()} run --origin hook {command}")}
     me = self_command()
     if me is None:
         return None

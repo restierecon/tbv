@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/session-start.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh session-start.sh"
           }
         ]
       }
@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/approve-chat.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh approve-chat.sh"
           }
         ]
       }
@@ -59,7 +59,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/guard.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh guard.sh"
           }
         ]
       },
@@ -67,7 +67,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/tbv-guard.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh tbv-guard.sh"
           }
         ]
       },
@@ -76,7 +76,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/tbv pre",
+            "command": "bash ~/.tbv/scripts/claude-hook.sh tbv pre",
             "timeout": 15
           }
         ]
@@ -88,7 +88,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/lint.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh lint.sh"
           }
         ]
       },
@@ -96,7 +96,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/tbv-guard.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh tbv-guard.sh"
           }
         ]
       },
@@ -105,7 +105,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/tbv hook",
+            "command": "bash ~/.tbv/scripts/claude-hook.sh tbv hook",
             "timeout": 15
           }
         ]
@@ -116,7 +116,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/checkpoint.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh checkpoint.sh"
           }
         ]
       }
@@ -126,7 +126,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/tbv-guard.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh tbv-guard.sh"
           }
         ]
       }
@@ -136,7 +136,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash ~/.tbv/scripts/tbv-guard.sh"
+            "command": "bash ~/.tbv/scripts/claude-hook.sh tbv-guard.sh"
           }
         ]
       }
