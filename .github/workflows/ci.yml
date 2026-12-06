@@ -245,4 +245,5 @@ jobs:
             got=$("$shell" -NoProfile -NonInteractive -Command "$run; exit \$LASTEXITCODE" 2>&1) || { echo "$shell: $got"; exit 1; }
             grep -q "On branch slice/S001" <<<"$got" || { echo "$shell: $got"; exit 1; }
           done
-          python "$(cygpath -w ~/.tbv/context-firewall/tbv.py)" stats | grep -q "Commands intercepted  2" || { python "$(cygpath -w ~/.tbv/context-firewall/tbv.py)" stats; exit 1; }
+          stats=$(~/.tbv/scripts/tbv stats)
+          grep -q "Commands intercepted  2" <<<"$stats" || { echo "$stats"; exit 1; }
