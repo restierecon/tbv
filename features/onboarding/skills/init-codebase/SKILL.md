@@ -4,6 +4,9 @@ description: Initialize this project for the autonomous engineering workflow (tb
 ---
 
 Initialize this project for the autonomous workflow. Do all of the following.
+On Windows, when your shell is PowerShell, run each `~/.tbv/scripts/` command through Git
+Bash: `& "$env:ProgramFiles\Git\bin\bash.exe" -c '<command>'`. PowerShell hands a script
+run directly to Windows, which opens a "pick an app" dialog and runs nothing.
 Re-running on an existing tbv/ folder upgrades it: never overwrite an existing file, create
 only what is missing, and always run step 6 and the configure-gates skill (step 11).
 

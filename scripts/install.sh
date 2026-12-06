@@ -50,7 +50,6 @@ install_skills() {
 merge_settings() {
   jq -s '
     def union($a; $b): reduce ($a + $b)[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
-    def commands: [.[]?.hooks[]?.command];
     .[0] as $mine | .[1] as $ours
     | if ($mine | type) != "object" then error("not an object") else $mine end
     | .env = (($ours.env // {}) + (.env // {}))
@@ -58,8 +57,7 @@ merge_settings() {
         | .deny = union(.deny // []; $ours.permissions.deny // [])
         | .ask = union(.ask // []; $ours.permissions.ask // []))
     | .hooks = reduce ($ours.hooks | to_entries[]) as $e (.hooks // {};
-        (.[$e.key] // []) as $have
-        | .[$e.key] = $have + [$e.value[] | select(. as $g | any($have | commands[]; . == $g.hooks[0].command) | not)])
+        .[$e.key] = ((.[$e.key] // []) | map(select(any(.hooks[]?.command; contains(".tbv/scripts/")) | not))) + $e.value)
   ' "$1" "$2"
 }
 
@@ -94,6 +92,24 @@ if want claude; then
   claude_status="protocol → ~/.claude/CLAUDE.md, agents → ~/.claude/agents/, skills → ~/.claude/skills/, hooks and permissions → ~/.claude/settings.json"
 fi
 
+place_hooks() {
+  if [ -f "$2" ] && ! cmp -s "$1" "$2" && ! jq -e '[.hooks[][].command] | all(contains(".tbv/scripts/"))' "$2" >/dev/null 2>&1; then
+    mv "$1" "$2.new-$TS"
+    echo "  !! existing ${2/#$HOME/\~} kept. Merge hooks from $(basename "$2").new-$TS manually."
+  else
+    mv "$1" "$2"
+  fi
+}
+
+scripts="$DEST/scripts" win_bash="" scripts_ps=""
+git_root=$(cygpath -u "$(cygpath -w / 2>/dev/null)" 2>/dev/null || true)
+if command -v cygpath >/dev/null 2>&1 && [ -x "${git_root%/}/bin/bash.exe" ]; then
+  scripts=$(cygpath -m "$DEST/scripts")
+  win_bash="$(cygpath -w /)\\bin\\bash.exe"
+  win_bash=${win_bash//\'/\'\'}
+  scripts_ps=${scripts//\'/\'\'}
+fi
+
 copilot_status="not selected (TBV_TOOLS leaves it out)"
 if want copilot; then
   "$DEST/scripts/generate-agents.sh" copilot >/dev/null
@@ -101,14 +117,6 @@ if want copilot; then
   copilot_status="agents → ~/.copilot/agents/, skills → ~/.copilot/skills/, hooks SKIPPED (install jq, re-run)"
   if command -v jq >/dev/null 2>&1; then
     mkdir -p "$HOME/.copilot/hooks"
-    scripts="$DEST/scripts" win_bash="" scripts_ps=""
-    git_root=$(cygpath -u "$(cygpath -w / 2>/dev/null)" 2>/dev/null || true)
-    if command -v cygpath >/dev/null 2>&1 && [ -x "${git_root%/}/bin/bash.exe" ]; then
-      scripts=$(cygpath -m "$DEST/scripts")
-      win_bash="$(cygpath -w /)\\bin\\bash.exe"
-      win_bash=${win_bash//\'/\'\'}
-      scripts_ps=${scripts//\'/\'\'}
-    fi
     hooks_tmp=$(mktemp)
     jq -n --arg s "$scripts" --arg b "$win_bash" --arg p "$scripts_ps" --arg q "'" '
       def hook($name; $arg): {type: "command", command: ($s + "/" + $name + $arg), timeout: 60}
@@ -126,13 +134,7 @@ if want copilot; then
           Stop:         [hook("checkpoint.sh")]
         }
       }' > "$hooks_tmp"
-    copilot_hooks="$HOME/.copilot/hooks/tbv.json"
-    if [ -f "$copilot_hooks" ] && ! cmp -s "$hooks_tmp" "$copilot_hooks"; then
-      mv "$hooks_tmp" "$copilot_hooks.new-$TS"
-      echo "  !! existing ~/.copilot/hooks/tbv.json kept. Merge hooks from tbv.json.new-$TS manually."
-    else
-      mv "$hooks_tmp" "$copilot_hooks"
-    fi
+    place_hooks "$hooks_tmp" "$HOME/.copilot/hooks/tbv.json"
     copilot_status="agents → ~/.copilot/agents/, skills → ~/.copilot/skills/, hooks → ~/.copilot/hooks/tbv.json (VS Code and the Copilot CLI both read it; leave chat.useClaudeHooks off, or every hook runs twice)"
   fi
 fi
@@ -143,29 +145,26 @@ if want cursor; then
   install_skills "$HOME/.cursor/skills"
   if command -v jq >/dev/null 2>&1; then
     hooks_tmp=$(mktemp)
-    jq -n --arg s "$DEST/scripts" '{
-      version: 1,
-      hooks: {
-        sessionStart:         [{command: ($s + "/session-start.sh")}],
-        beforeSubmitPrompt:   [{command: ($s + "/approve-chat.sh")}],
-        preToolUse:           [{command: ($s + "/guard.sh"), failClosed: true}, {command: ($s + "/tbv-guard.sh")}, {command: ($s + "/tbv pre"), matcher: "Shell"}],
-        beforeShellExecution: [{command: ($s + "/guard.sh"), failClosed: true}],
-        beforeReadFile:       [{command: ($s + "/guard.sh"), failClosed: true}],
-        afterFileEdit:        [{command: ($s + "/lint.sh")}],
-        postToolUse:          [{command: ($s + "/lint.sh")}, {command: ($s + "/tbv-guard.sh")}],
-        postToolUseFailure:   [{command: ($s + "/tbv-guard.sh")}],
-        subagentStart:        [{command: ($s + "/tbv-guard.sh")}],
-        subagentStop:         [{command: ($s + "/tbv-guard.sh")}],
-        stop:                 [{command: ($s + "/checkpoint.sh")}]
-      }
-    }' > "$hooks_tmp"
-    cursor_hooks="$HOME/.cursor/hooks.json"
-    if [ -f "$cursor_hooks" ] && ! cmp -s "$hooks_tmp" "$cursor_hooks"; then
-      mv "$hooks_tmp" "$cursor_hooks.new-$TS"
-      echo "  !! existing ~/.cursor/hooks.json kept. Merge hooks from hooks.json.new-$TS manually."
-    else
-      mv "$hooks_tmp" "$cursor_hooks"
-    fi
+    jq -n --arg s "$scripts" --arg b "$win_bash" --arg p "$scripts_ps" --arg q "'" '
+      def run($name; $arg): if $b == "" then $s + "/" + $name + $arg else "& " + $q + $b + $q + " " + $q + $p + "/" + $name + $q + $arg + "; exit $LASTEXITCODE" end;
+      def run($name): run($name; "");
+      {
+        version: 1,
+        hooks: {
+          sessionStart:         [{command: run("session-start.sh")}],
+          beforeSubmitPrompt:   [{command: run("approve-chat.sh")}],
+          preToolUse:           [{command: run("guard.sh"), failClosed: true}, {command: run("tbv-guard.sh")}, {command: run("tbv"; " pre"), matcher: "Shell"}],
+          beforeShellExecution: [{command: run("guard.sh"), failClosed: true}],
+          beforeReadFile:       [{command: run("guard.sh"), failClosed: true}],
+          afterFileEdit:        [{command: run("lint.sh")}],
+          postToolUse:          [{command: run("lint.sh")}, {command: run("tbv-guard.sh")}],
+          postToolUseFailure:   [{command: run("tbv-guard.sh")}],
+          subagentStart:        [{command: run("tbv-guard.sh")}],
+          subagentStop:         [{command: run("tbv-guard.sh")}],
+          stop:                 [{command: run("checkpoint.sh")}]
+        }
+      }' > "$hooks_tmp"
+    place_hooks "$hooks_tmp" "$HOME/.cursor/hooks.json"
     cursor_status="agents → ~/.cursor/agents/, skills → ~/.cursor/skills/, hooks → ~/.cursor/hooks.json"
   else
     cursor_status="agents → ~/.cursor/agents/, skills → ~/.cursor/skills/; hooks SKIPPED (install jq, re-run)"
