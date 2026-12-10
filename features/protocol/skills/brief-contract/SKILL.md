@@ -74,7 +74,8 @@ the exact contract path: `<n>. Load the frontend-ui-engineering skill and build 
 tbv/ui/<feature-slug>/contract.md (prototype and screenshots beside it).` guard.sh
 refuses the spawn when the order is missing or `ui-approval.sh check` doesn't find a
 human approval of the folder as it is now — an unapproved design goes back to /grill,
-not to a builder.
+not to a builder. When the contract names an Apple platform, add
+`<n>. Load the apple-hig skill.` after it.
 
 ```
 SLICE: S021

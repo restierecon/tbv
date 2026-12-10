@@ -17,6 +17,9 @@ Build production-quality user interfaces that are accessible, performant, and vi
 - Adding interactivity or state management
 - Fixing visual or UX issues
 
+For a native or cross-platform app that ships to an Apple device, load the apple-hig
+skill too. Where the two differ on that device, apple-hig wins.
+
 **In a tbv-tracked project running the Autonomous Engineering Protocol**, a slice
 with `ui_contract` set builds to that approved contract
 (tbv/ui/<feature-slug>/contract.md, with the prototype and screenshots beside it).

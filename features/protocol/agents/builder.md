@@ -78,6 +78,9 @@ with a line range, not whole.
 - Every outbound call has a timeout; retries are bounded, backed off, and only for
   transient failures on calls safe to repeat; a retried write carries one idempotency
   key and a consumer ignores a duplicate message (resilience skill)
+- UI that ships to an Apple platform uses system components, text styles, semantic
+  colors and SF Symbols, keeps to the safe area and the platform's minimum target size,
+  and labels every icon-only control (apple-hig skill)
 
 ## Forbidden (build this way from the start — the reviewer REJECTs any of these)
 - Speculative abstraction: interfaces with one implementation, forwarding wrappers,
