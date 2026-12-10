@@ -43,7 +43,9 @@ initial · loading · populated · empty · error · validation · success · di
 after each action>
 
 ## Responsive
-<What changes at 375px, 768px and 1280px>
+<What changes at 375px, 768px and 1280px. For an app on an Apple platform instead:
+the platforms it ships on, what changes between compact and regular width, and the
+largest text size each screen handles (apple-hig skill)>
 
 ## Tokens & components
 <Design-system components and tokens by name (`Button variant=primary`,

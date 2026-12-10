@@ -38,4 +38,15 @@ done
 if grep -q 'Tests target behavior, not implementation details' "$ROOT/agents/reviewer.md"; then bad "reviewer test-behavior line replaced, not duplicated" "old line still there"; else ok "reviewer test-behavior line replaced, not duplicated"; fi
 
 
+echo "== apple-hig skill — named, linked to the HIG, wired into the loop =="
+AH="$ROOT/skills/apple-hig/SKILL.md"
+if grep -q '^name: apple-hig$' "$AH" 2>/dev/null; then ok "apple-hig skill exists under its own name"; else bad "apple-hig skill exists under its own name" "missing or misnamed"; fi
+links=$(grep -oE 'https://developer\.apple\.com/design/human-interface-guidelines[^)]*' "$AH" 2>/dev/null | sort -u | wc -l | tr -d ' ')
+if [ "$links" -ge 20 ]; then ok "apple-hig links its rules to HIG pages"; else bad "apple-hig links its rules to HIG pages" "$links links"; fi
+missing=""
+for f in agents/builder.md agents/reviewer.md skills/ui-prototype/SKILL.md skills/brief-contract/SKILL.md skills/frontend-ui-engineering/SKILL.md workflow.json; do
+  grep -q 'apple-hig' "$ROOT/$f" || missing="$missing $f"
+done
+if [ -z "$missing" ]; then ok "builder, reviewer, ui-prototype, brief-contract and frontend-ui-engineering point Apple UI at apple-hig"; else bad "builder, reviewer, ui-prototype, brief-contract and frontend-ui-engineering point Apple UI at apple-hig" "missing:$missing"; fi
+
 summary

@@ -111,6 +111,10 @@ the slice branch elsewhere, since sibling worktrees share the same repo.
       a changed primary action or hierarchy, or a dialog where the contract says inline
       = CRITICAL; an AI default from the frontend-ui-engineering table that the contract
       didn't ask for = CRITICAL; spacing or token drift = NIT
+- [ ] Apple-platform UI (the contract names iOS, iPadOS, macOS, watchOS, tvOS or
+      visionOS): run the apple-hig skill's searches and audit test. A fixed font size,
+      hard-coded color, unlabeled icon-only control, target under the platform minimum,
+      or content outside the safe area = CRITICAL (apple-hig skill)
 - [ ] No new dependency without justification; lockfile committed if deps changed
 - [ ] Builder's CLEANED line present. When the brief's STANDING names harden-diff, its
       HARDENED line maps every one of the slice's auditor_triggers to a test that exists
